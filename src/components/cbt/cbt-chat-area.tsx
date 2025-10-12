@@ -1,5 +1,5 @@
 'use client';
-import { useState, useRef, useEffect, useOptimistic } from 'react';
+import { useState, useRef, useEffect, useOptimistic, useTransition } from 'react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -33,7 +33,8 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
   const { user } = useUser();
   const { firestore } = useFirebase();
   const [isNewChat, setIsNewChat] = useState(threadId === null);
-  
+  const [isPending, startTransition] = useTransition();
+
   const messagesQuery = useMemoFirebase(() =>
     firestore && user && threadId
       ? query(
@@ -71,13 +72,15 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
     if (input.trim() && user && firestore && !isAiResponding) {
       const userMessageContent = input;
       setInput('');
-      
-      const optimisticId = `optimistic-${Date.now()}`;
-      setOptimisticMessages({
-          role: 'user',
-          content: userMessageContent,
-          id: optimisticId,
-          isOptimistic: true,
+
+      startTransition(() => {
+        const optimisticId = `optimistic-${Date.now()}`;
+        setOptimisticMessages({
+            role: 'user',
+            content: userMessageContent,
+            id: optimisticId,
+            isOptimistic: true,
+        });
       });
 
       setIsAiResponding(true);
@@ -98,8 +101,7 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
                 role: m.role,
                 content: [{ text: m.content }]
             }));
-            historyForAI.push({role: 'user', content: [{ text: userMessageContent }]});
-
+            
             const responseText = await cbtChat({
                 history: historyForAI,
                 message: userMessageContent
