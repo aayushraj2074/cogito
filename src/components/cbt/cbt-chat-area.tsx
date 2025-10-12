@@ -1,17 +1,17 @@
 'use client';
 import { useState, useRef, useEffect, useOptimistic, useTransition } from 'react';
-import { Card, CardContent, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Send, Bot, Loader2, Sparkles, User as UserIcon } from 'lucide-react';
 import { cbtChat } from '@/ai/flows/cbt-flow';
-import { useCollection, useFirebase, useUser, useMemoFirebase } from '@/firebase';
+import { useCollection, useDoc, useFirebase, useUser, useMemoFirebase } from '@/firebase';
 import { addMessageToThread, createCbtThread } from '@/lib/data';
-import { collection, query, orderBy } from 'firebase/firestore';
+import { collection, doc, query, orderBy } from 'firebase/firestore';
 import { cn } from '@/lib/utils';
-import type { CbtMessage } from '@/lib/definitions';
+import type { CbtMessage, CbtThread } from '@/lib/definitions';
 
 
 type DisplayMessage = {
@@ -62,6 +62,12 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
   const [isNewChat, setIsNewChat] = useState(threadId === null);
   const [isPending, startTransition] = useTransition();
 
+  const threadRef = useMemoFirebase(
+    () => (firestore && user && threadId ? doc(firestore, 'users', user.uid, 'cbtThreads', threadId) : null),
+    [firestore, user, threadId]
+  );
+  const { data: currentThread } = useDoc<CbtThread>(threadRef);
+
   const messagesQuery = useMemoFirebase(() =>
     firestore && user && threadId
       ? query(
@@ -92,7 +98,6 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
   };
 
   useEffect(() => {
-    // Add a small delay to allow the DOM to update before scrolling
     setTimeout(() => scrollToBottom(), 100);
   }, [optimisticMessages, isAiResponding]);
 
@@ -111,7 +116,6 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
       });
       
       setIsAiResponding(true);
-
       let currentThreadId = threadId;
 
       try {
@@ -145,21 +149,13 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
     }
   };
 
-  if (isLoadingMessages && threadId) {
-    return (
-        <div className="h-full flex items-center justify-center">
-            <Loader2 className="w-8 h-8 animate-spin" />
-        </div>
-    )
-  }
-
   if (isNewChat && !optimisticMessages.length) {
      return (
         <Card className="h-[600px] flex flex-col max-w-full mx-auto w-full">
             <CardContent className="flex-grow pt-6 flex flex-col items-center justify-center text-center">
                  <Sparkles className="w-16 h-16 text-muted-foreground/50" />
-                <h2 className="mt-4 text-xl font-semibold">Daisy CBT Assistant</h2>
-                <p className="mt-2 text-muted-foreground">Start a new conversation to explore your thoughts.</p>
+                <h2 className="mt-4 text-xl font-semibold">Start a new chat with Daisy</h2>
+                <p className="mt-2 text-muted-foreground">Ask anything or start by sharing what's on your mind.</p>
             </CardContent>
             <CardFooter>
                 <div className="flex w-full items-center space-x-2">
@@ -184,6 +180,21 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
 
   return (
     <Card className="h-[600px] flex flex-col max-w-full mx-auto w-full">
+       <CardHeader className="border-b">
+        <div className="flex items-center gap-3">
+          <Avatar className="w-10 h-10 border">
+            <AvatarFallback className="bg-amber-50">
+              <DaisyIcon />
+            </AvatarFallback>
+          </Avatar>
+          <div>
+            <CardTitle className="text-xl">Daisy</CardTitle>
+            <CardDescription className="truncate max-w-sm">
+                {isLoadingMessages && !currentThread ? 'Loading...' : (currentThread?.title || 'New Chat')}
+            </CardDescription>
+          </div>
+        </div>
+      </CardHeader>
       <CardContent className="flex-1 overflow-hidden pt-6">
         <ScrollArea className="h-full pr-4" viewportRef={viewportRef}>
           <div className="space-y-6">

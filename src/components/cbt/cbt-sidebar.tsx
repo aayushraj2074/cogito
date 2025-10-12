@@ -58,7 +58,7 @@ export function CbtSidebar({ selectedThreadId, onSelectThread }: CbtSidebarProps
   };
 
   return (
-    <aside className="w-80 h-full border-r pr-4 flex flex-col shrink-0">
+    <aside className="w-80 h-full pr-4 flex flex-col shrink-0">
       <div className="p-2">
         <Button onClick={handleNewChat} className="w-full">
           <PlusCircle className="mr-2" />
