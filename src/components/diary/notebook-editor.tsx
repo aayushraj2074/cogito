@@ -132,7 +132,7 @@ export function NotebookEditor() {
       };
 
       if (entryId) {
-        updateEntry(firestore, user.uid, entryId, payload);
+        await updateEntry(firestore, user.uid, entryId, payload);
         toast({ title: 'Entry Updated!', description: 'Your changes and new mood score have been saved.' });
       } else {
         const newEntryRef = await createEntry(firestore, user.uid, payload);
@@ -141,6 +141,7 @@ export function NotebookEditor() {
         router.push(`/diary?id=${newEntryRef.id}`);
       }
     } catch (err: any) {
+      console.error("Error saving entry:", err);
       toast({ variant: 'destructive', title: 'Save Failed', description: err.message || "Couldn't analyze mood or save entry." });
     } finally {
       setIsSaving(false);

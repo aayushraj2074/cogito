@@ -37,7 +37,7 @@ const moodFlow = ai.defineFlow(
         prompt: `Analyze the sentiment of the following diary entry and rate the mood on a scale of 1 to 10, where 1 is extremely negative, 5 is neutral, and 10 is extremely positive. Respond with ONLY a single number representing the score.
 
         Diary Entry:
-        "{{{input}}}"
+        "${entryText}"
         `,
     });
     
@@ -54,7 +54,28 @@ const moodFlow = ai.defineFlow(
         return output;
     }
 
-    // If parsing fails or the output is invalid (e.g., null, or a non-numeric string), default to 5.
-    return 5;
+    // If parsing fails or the output is invalid (e.g., null, or a non-numeric string), we can try a more structured approach.
+    const structuredOutputFlow = ai.defineFlow({
+        name: "structuredMoodFlow",
+        inputSchema: z.string(),
+        outputSchema: z.object({ mood: z.number().min(1).max(10) })
+    }, async (text) => {
+        const llmResponse = await ai.generate({
+            prompt: `Analyze the sentiment of the text and provide a mood score from 1 to 10. Text: "${text}"`,
+            model: 'googleai/gemini-2.5-flash',
+            output: {
+                schema: z.object({ mood: z.number().min(1).max(10) })
+            }
+        });
+        return llmResponse.output() ?? { mood: 5 };
+    });
+
+    try {
+        const structuredResult = await structuredOutputFlow(entryText);
+        return structuredResult.mood;
+    } catch (e) {
+        // If all else fails, default to 5.
+        return 5;
+    }
   }
 );

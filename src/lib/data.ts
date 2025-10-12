@@ -60,7 +60,8 @@ export const createEntry = (db: Firestore, userId: string, entryData: Partial<Om
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
-  return addDocumentNonBlocking(entriesRef, payload);
+  // Using addDoc directly because we need the returned reference
+  return addDoc(entriesRef, payload);
 };
 
 export const updateEntry = (db: Firestore, userId: string, entryId: string, updates: Partial<Omit<Entry, 'id' | 'userId'>>) => {
@@ -69,7 +70,8 @@ export const updateEntry = (db: Firestore, userId: string, entryId: string, upda
     ...updates,
     updatedAt: serverTimestamp(),
   };
-  updateDocumentNonBlocking(entryRef, payload);
+  // Using updateDoc directly
+  return updateDoc(entryRef, payload);
 };
 
 export const deleteEntry = (db: Firestore, userId: string, entryId: string) => {
