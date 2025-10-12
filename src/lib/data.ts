@@ -67,15 +67,10 @@ export const createEntry = (db: Firestore, userId: string, entryData: Partial<Om
 export const updateEntry = (db: Firestore, userId: string, entryId: string, updates: Partial<Omit<Entry, 'id' | 'userId'>>) => {
   const entryRef = doc(db, 'users', userId, 'entries', entryId);
   
-  // Filter out undefined values to prevent Firestore errors
-  const payload: { [key: string]: any } = {};
-  for (const [key, value] of Object.entries(updates)) {
-    if (value !== undefined) {
-      payload[key] = value;
-    }
-  }
-  
-  payload.updatedAt = serverTimestamp();
+  const payload = {
+    ...updates,
+    updatedAt: serverTimestamp(),
+  };
 
   // Using updateDoc directly
   return updateDoc(entryRef, payload);

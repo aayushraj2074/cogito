@@ -126,11 +126,11 @@ export function NotebookEditor() {
       const payload = { 
         title: title || 'Untitled', 
         content, 
-        mood: calculatedMood, 
+        mood: calculatedMood ?? 8, 
         tags 
       };
       
-      const toastDescription = `Gemini calculated a mood score of ${calculatedMood}/10.`;
+      const toastDescription = `Gemini calculated a mood score of ${payload.mood}/10.`;
 
       if (entryId) {
         await updateEntry(firestore, user.uid, entryId, payload);
