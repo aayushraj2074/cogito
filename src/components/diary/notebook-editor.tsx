@@ -6,18 +6,12 @@ import { useToast } from '@/hooks/use-toast';
 import type { Entry } from '@/lib/definitions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Slider } from '@/components/ui/slider';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Save, Smile, Meh, Frown, Tag, X } from 'lucide-react';
+import { Loader2, Save, Tag, X, Sparkles } from 'lucide-react';
 import { useDoc, useFirebase, useUser, useMemoFirebase } from '@/firebase';
-import { doc, Timestamp } from 'firebase/firestore';
+import { doc } from 'firebase/firestore';
 import { createEntry, updateEntry } from '@/lib/data';
-
-const MoodIcon = ({ mood }: { mood: number }) => {
-  if (mood > 7) return <Smile className="h-5 w-5 text-green-500" />;
-  if (mood > 4) return <Meh className="h-5 w-5 text-yellow-500" />;
-  return <Frown className="h-5 w-5 text-red-500" />;
-};
+import { calculateMood } from '@/ai/flows/mood-flow';
 
 export function NotebookEditor() {
   const searchParams = useSearchParams();
@@ -37,11 +31,11 @@ export function NotebookEditor() {
 
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
-  const [mood, setMood] = useState(5);
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
   const [wordCount, setWordCount] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
+  const [mood, setMood] = useState(5);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -90,9 +84,12 @@ export function NotebookEditor() {
     }
     setIsSaving(true);
     
-    const payload = { title: title || 'Untitled', content, mood, tags };
-
     try {
+      const calculatedMood = await calculateMood(content);
+      setMood(calculatedMood);
+
+      const payload = { title: title || 'Untitled', content, mood: calculatedMood, tags };
+
       if (entryId) {
         updateEntry(firestore, user.uid, entryId, payload);
         toast({ title: 'Entry Updated!', description: 'Your changes have been saved.' });
@@ -103,11 +100,11 @@ export function NotebookEditor() {
         router.push(`/diary?id=${newEntryRef.id}`);
       }
     } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Save Failed', description: err.message });
+      toast({ variant: 'destructive', title: 'Save Failed', description: err.message || "Couldn't analyze mood or save entry." });
     } finally {
       setIsSaving(false);
     }
-  }, [entryId, title, content, mood, tags, toast, firestore, user, router]);
+  }, [entryId, title, content, tags, toast, firestore, user, router]);
   
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -162,14 +159,10 @@ export function NotebookEditor() {
         <div className="mt-8 pt-8 border-t border-dashed">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <div>
-                    <label className="flex items-center gap-2 text-sm font-medium text-muted-foreground mb-3"><MoodIcon mood={mood} /> Mood</label>
-                    <Slider
-                        value={[mood]}
-                        onValueChange={(value) => setMood(value[0])}
-                        min={1}
-                        max={10}
-                        step={1}
-                    />
+                    <label className="flex items-center gap-2 text-sm font-medium text-muted-foreground mb-3"><Sparkles className="w-5 h-5 text-primary"/> AI Mood Analysis</label>
+                    <div className="text-sm text-muted-foreground bg-secondary/50 rounded-md p-3">
+                        The mood for this entry will be automatically calculated when you save.
+                    </div>
                 </div>
                  <div>
                     <label className="flex items-center gap-2 text-sm font-medium text-muted-foreground mb-3"><Tag className="w-5 h-5"/> Tags</label>
