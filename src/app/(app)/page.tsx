@@ -8,7 +8,7 @@ import type { Entry } from '@/lib/definitions';
 import { Loader2, Plus, BookText, Smile, Meh, Frown } from 'lucide-react';
 import { format, subDays, parseISO } from 'date-fns';
 import { Area, AreaChart, Pie, PieChart, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
-import { ChartTooltipContent } from '@/components/ui/chart';
+import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent } from '@/components/ui/chart';
 
 const fetcher = (url: string) => fetch(url).then((res) => res.json());
 
@@ -50,6 +50,29 @@ export default function DashboardPage() {
   
   const { moodData, moodDistribution } = processChartData(entries);
 
+  const moodDistributionConfig = {
+    happy: {
+      label: "Happy (8-10)",
+      color: "hsl(var(--chart-2))",
+    },
+    neutral: {
+      label: "Neutral (5-7)",
+      color: "hsl(var(--chart-4))",
+    },
+    sad: {
+      label: "Sad (1-4)",
+      color: "hsl(var(--chart-1))",
+    },
+  };
+
+  const moodTrendConfig = {
+    mood: {
+      label: "Mood",
+      color: "hsl(var(--primary))",
+    }
+  }
+
+
   if (isLoading) {
     return (
         <div className="flex justify-center items-center h-full">
@@ -57,14 +80,14 @@ export default function DashboardPage() {
         </div>
     );
   }
-  if (error) return <p className="text-destructive">Failed to load dashboard data.</p>;
+  if (error) return <div className="text-destructive">Failed to load dashboard data.</div>;
 
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between space-y-2">
         <div>
           <h2 className="text-3xl font-bold tracking-tight">Dashboard</h2>
-          <p className="text-muted-foreground">A quick glance at your recent thoughts and mood.</p>
+          <div className="text-muted-foreground">A quick glance at your recent thoughts and mood.</div>
         </div>
         <div className="flex items-center space-x-2">
           <Link href="/diary">
@@ -80,7 +103,7 @@ export default function DashboardPage() {
          <div className="text-center py-20 border-2 border-dashed rounded-lg">
              <BookText className="mx-auto h-12 w-12 text-gray-400" />
              <h3 className="mt-2 text-sm font-medium text-gray-900">No entries yet</h3>
-             <p className="mt-1 text-sm text-gray-500">Your interactive dashboard will appear here once you add entries.</p>
+             <div className="mt-1 text-sm text-gray-500">Your interactive dashboard will appear here once you add entries.</div>
              <div className="mt-6">
                  <Link href="/diary">
                      <Button>
@@ -98,21 +121,36 @@ export default function DashboardPage() {
                     <CardDescription>Average mood rating per day. (0 means no entry)</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <ResponsiveContainer width="100%" height={300}>
-                        <AreaChart data={moodData}>
-                            <CartesianGrid strokeDasharray="3 3" />
-                            <XAxis dataKey="date" />
-                            <YAxis domain={[0, 10]} ticks={[0, 2, 4, 6, 8, 10]} />
-                            <Tooltip content={<ChartTooltipContent />} />
+                    <ChartContainer config={moodTrendConfig} className="min-h-[200px] w-full">
+                        <AreaChart
+                            accessibilityLayer
+                            data={moodData}
+                            margin={{
+                                left: 12,
+                                right: 12,
+                            }}
+                        >
+                            <CartesianGrid vertical={false} />
+                            <XAxis
+                                dataKey="date"
+                                tickLine={false}
+                                axisLine={false}
+                                tickMargin={8}
+                            />
+                            <YAxis domain={[0, 10]} ticks={[0, 2, 4, 6, 8, 10]} tickLine={false} axisLine={false} />
+                            <ChartTooltip
+                                cursor={false}
+                                content={<ChartTooltipContent indicator="line" />}
+                            />
                             <defs>
                                 <linearGradient id="moodGradient" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8}/>
-                                    <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
+                                    <stop offset="5%" stopColor="var(--color-mood)" stopOpacity={0.8}/>
+                                    <stop offset="95%" stopColor="var(--color-mood)" stopOpacity={0}/>
                                 </linearGradient>
                             </defs>
-                            <Area type="monotone" dataKey="mood" stroke="hsl(var(--primary))" fill="url(#moodGradient)" strokeWidth={2} />
+                            <Area dataKey="mood" type="monotone" fill="url(#moodGradient)" stroke="var(--color-mood)" stackId="a" />
                         </AreaChart>
-                    </ResponsiveContainer>
+                    </ChartContainer>
                 </CardContent>
             </Card>
 
@@ -122,34 +160,56 @@ export default function DashboardPage() {
                     <CardDescription>A breakdown of your moods.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <ResponsiveContainer width="100%" height={300}>
-                         <PieChart>
-                            <Tooltip content={<ChartTooltipContent hideLabel />} />
-                            <Pie
-                                data={moodDistribution}
-                                dataKey="value"
-                                nameKey="name"
-                                cx="50%"
-                                cy="50%"
-                                outerRadius={100}
-                                labelLine={false}
-                                label={({ cx, cy, midAngle, innerRadius, outerRadius, percent }) => {
-                                    const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
-                                    const x = cx + radius * Math.cos(-midAngle * (Math.PI / 180));
-                                    const y = cy + radius * Math.sin(-midAngle * (Math.PI / 180));
-                                    return (
-                                    <text x={x} y={y} fill="white" textAnchor="middle" dominantBaseline="central">
-                                        {`${(percent * 100).toFixed(0)}%`}
-                                    </text>
-                                    );
-                                }}
-                            >
-                                {moodDistribution.map((entry) => (
-                                    <Cell key={`cell-${entry.name}`} fill={entry.color} />
-                                ))}
-                            </Pie>
-                        </PieChart>
-                    </ResponsiveContainer>
+                    <ChartContainer
+                      config={moodDistributionConfig}
+                      className="mx-auto aspect-square max-h-[300px]"
+                    >
+                      <PieChart>
+                        <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+                        <Pie
+                          data={moodDistribution}
+                          dataKey="value"
+                          nameKey="name"
+                          cx="50%"
+                          cy="50%"
+                          outerRadius={100}
+                          labelLine={false}
+                          label={({
+                            cx,
+                            cy,
+                            midAngle,
+                            innerRadius,
+                            outerRadius,
+                            percent,
+                          }) => {
+                            const radius =
+                              innerRadius + (outerRadius - innerRadius) * 0.5
+                            const x = cx + radius * Math.cos(-midAngle * (Math.PI / 180))
+                            const y = cy + radius * Math.sin(-midAngle * (Math.PI / 180))
+
+                            return (
+                              <text
+                                x={x}
+                                y={y}
+                                fill="white"
+                                textAnchor="middle"
+                                dominantBaseline="central"
+                              >
+                                {`${(percent * 100).toFixed(0)}%`}
+                              </text>
+                            )
+                          }}
+                        >
+                          {moodDistribution.map((entry) => (
+                            <Cell key={`cell-${entry.name}`} fill={entry.color} />
+                          ))}
+                        </Pie>
+                         <ChartLegend
+                            content={<ChartLegendContent nameKey="name" />}
+                            className="-mt-4"
+                        />
+                      </PieChart>
+                    </ChartContainer>
                 </CardContent>
             </Card>
 
@@ -166,15 +226,15 @@ export default function DashboardPage() {
                                 <div className="flex items-center gap-4">
                                     <MoodIcon mood={entry.mood} />
                                     <div>
-                                    <p className="font-semibold">{entry.title}</p>
-                                    <p className="text-sm text-muted-foreground truncate max-w-md">
+                                    <div className="font-semibold">{entry.title}</div>
+                                    <div className="text-sm text-muted-foreground truncate max-w-md">
                                         {entry.content}
-                                    </p>
+                                    </div>
                                     </div>
                                 </div>
-                                <p className="text-sm text-muted-foreground whitespace-nowrap">
+                                <div className="text-sm text-muted-foreground whitespace-nowrap">
                                     {new Date(entry.createdAt).toLocaleDateString()}
-                                </p>
+                                </div>
                             </div>
                         </Link>
                         ))}
