@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { BookOpen, LogOut, User as UserIcon } from 'lucide-react';
+import { BookOpen, LogOut, User as UserIcon, MessageSquare } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { User } from '@/lib/definitions';
 import { Button } from '@/components/ui/button';
@@ -16,9 +16,12 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { useSWRConfig } from 'swr';
+import { usePathname } from 'next/navigation';
+import { cn } from '@/lib/utils';
 
 export function AppHeader({ user }: { user: Omit<User, 'passwordHash'> }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { toast } = useToast();
   const { cache } = useSWRConfig();
 
@@ -36,38 +39,40 @@ export function AppHeader({ user }: { user: Omit<User, 'passwordHash'> }) {
     return email.charAt(0).toUpperCase();
   };
 
+  const navLinks = [
+      { href: '/', label: 'Dashboard' },
+      { href: '/diary', label: 'Diary' },
+      { href: '/cbt', label: 'CBT Chat' },
+      { href: '/api-docs', label: 'API Docs' },
+  ]
+
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container flex h-14 items-center">
         <div className="mr-4 flex items-center">
-          <Link href="/" className="flex items-center gap-2">
+          <Link href="/" className="flex items-center gap-2 mr-6">
             <BookOpen className="h-6 w-6 text-primary" />
             <span className="font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
               Cogito
             </span>
           </Link>
+           <nav className="hidden items-center gap-6 text-sm md:flex">
+            {navLinks.map(link => (
+                 <Link
+                    key={link.href}
+                    href={link.href}
+                    className={cn(
+                        "transition-colors hover:text-foreground/80",
+                        pathname === link.href ? "text-foreground" : "text-foreground/60"
+                    )}
+                >
+                    {link.label}
+                </Link>
+            ))}
+          </nav>
         </div>
-        <nav className="flex items-center gap-4 text-sm lg:gap-6">
-          <Link
-            href="/"
-            className="transition-colors hover:text-foreground/80 text-foreground/60"
-          >
-            Dashboard
-          </Link>
-          <Link
-            href="/diary"
-            className="transition-colors hover:text-foreground/80 text-foreground"
-          >
-            Diary
-          </Link>
-          <Link
-            href="/api-docs"
-            className="transition-colors hover:text-foreground/80 text-foreground/60"
-          >
-            API Docs
-          </Link>
-        </nav>
-        <div className="flex flex-1 items-center justify-end gap-2">
+        
+        <div className="flex flex-1 items-center justify-end gap-4">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="relative h-8 w-8 rounded-full">
