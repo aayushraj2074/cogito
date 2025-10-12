@@ -45,13 +45,11 @@ const moodFlow = ai.defineFlow(
         - 10: Pure Joy & Elation. Overwhelmingly positive, ecstatic, or blissful state.`,
       // The main prompt just contains the user's content.
       prompt: `Diary Entry: {{{content}}}`,
-      // Pass the content to the prompt template.
-      promptVariables: { content },
       // Enforce the output format using our Zod schema.
       output: {
         schema: MoodResponseSchema,
       },
-    });
+    }, { content });
 
     const output = llmResponse.output;
     
