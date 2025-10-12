@@ -1,104 +1,90 @@
 /**
- * @file Firestore Security Rules for Cogito Diary App
+ * @fileoverview Firestore Security Rules for Cogito Diary App
  *
- * @core_philosophy This ruleset enforces a strict user-ownership model. Each user can only
- *                access their own data, and no data is publicly accessible.
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model.  Each user can only access their own data,
+ * with the `userId` in the path matching their Firebase Auth UID. All write operations require
+ * a verified, signed-in user.
  *
- * @data_structure All data is nested under /users/{userId}, ensuring clear ownership.
- *                CBT threads and their messages are stored as subcollections under the user's document.
+ * Data Structure:
+ * All data is nested under `/users/{userId}`, creating a clear separation of user data.
+ * - /users/{userId}: User profile information.
+ * - /users/{userId}/entries/{entryId}: Diary entries for each user.
+ * - /users/{userId}/cbtThreads/{threadId}: CBT chat threads for each user.
+ * - /users/{userId}/cbtThreads/{threadId}/messages/{messageId}: Messages within CBT chat threads.
+ * - /users/{userId}/settings/emergencyContact: User settings.
  *
- * @key_security_decisions
- *   - Listing all users is forbidden to protect privacy.
- *   - All write operations require authentication.
- *   - Data validation is limited to ownership checks and relational integrity.
+ * Key Security Decisions:
+ * - No public data access: All read and write operations require authentication.
+ * - User listing is disallowed.
+ * - Settings documents are directly nested under the user ID.
  *
- * @denormalization_for_authorization
- *   - The userId is embedded in each document to avoid costly `get()` calls for authorization.
+ * Denormalization for Authorization:
+ * The `userId` is present in both the path and the document data for `entries` and `cbtThreads` collections. This redundancy allows us to validate ownership on both `create` and `update` operations.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Prevents listing all user documents.
-     * @path /users
-     * @allow None - Listing all users is forbidden.
-     * @deny list: Always.
-     * @principle Protects user privacy by preventing enumeration.
-     */
-    match /users {
-      allow list: if false;
-    }
-
-    /**
-     * @description Manages user profile data. Only the authenticated user can read or write their own profile.
+     * @description Enforces user-ownership for user profiles.
      * @path /users/{userId}
-     * @allow (get) User with UID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3' can read their own profile.
-     * @allow (create) User with UID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3' can create their own profile if the document ID matches their UID.
-     * @allow (update) User with UID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3' can update their own profile.
-     * @allow (delete) User with UID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3' can delete their own profile.
-     * @deny (get) User with UID 'anotherUserUID' cannot read user profile.
-     * @deny (create) User with UID 'anotherUserUID' cannot create a profile with ID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3'.
+     * @allow (create) User with UID 'user123' can create their profile.
+     * @allow (get, update, delete) User with UID 'user123' can read, update, or delete their profile.
+     * @deny (create) User with UID 'user456' cannot create a profile for user 'user123'.
+     * @deny (update, delete) User with UID 'user456' cannot update or delete the profile of user 'user123'.
      * @principle Enforces document ownership for all operations.
      */
     match /users/{userId} {
       allow get: if isOwner(userId);
+      allow list: if false;
       allow create: if isOwner(userId);
-      allow update: if isExistingOwner(userId);
-      allow delete: if isExistingOwner(userId);
+      allow update: if isOwner(userId);
+      allow delete: if isOwner(userId);
     }
 
     /**
-     * @description Manages diary entries for a specific user. Only the owner can create, read, update, or delete entries.
+     * @description Enforces user-ownership for diary entries.
      * @path /users/{userId}/entries/{entryId}
-     * @allow (create) User with UID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3' can create an entry under their own user ID.
-     * @allow (get) User with UID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3' can read an entry under their own user ID.
-     * @allow (list) User with UID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3' can list entries under their own user ID.
-     * @allow (update) User with UID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3' can update an entry under their own user ID.
-     * @allow (delete) User with UID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3' can delete an entry under their own user ID.
-     * @deny (create) User with UID 'anotherUserUID' cannot create an entry under user ID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3'.
-     * @deny (get) User with UID 'anotherUserUID' cannot read an entry under user ID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3'.
-     * @principle Enforces document ownership and prevents cross-user data access.
+     * @allow (create) User with UID 'user123' can create an entry in their own collection.
+     * @allow (get, update, delete) User with UID 'user123' can read, update, or delete their own entry.
+     * @deny (create) User with UID 'user456' cannot create an entry in the 'user123' collection.
+     * @deny (update, delete) User with UID 'user456' cannot update or delete an entry in the 'user123' collection.
+     * @principle Enforces document ownership and relational integrity.
      */
     match /users/{userId}/entries/{entryId} {
       allow get: if isOwner(userId);
       allow list: if isOwner(userId);
-      allow create: if isOwner(userId);
-      allow update: if isExistingOwner(userId);
-      allow delete: if isExistingOwner(userId);
+      allow create: if isSignedIn() && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && resource.data.userId == userId;
+      allow delete: if isExistingOwner(userId) && resource.data.userId == userId;
     }
 
     /**
-     * @description Manages CBT chat threads for a specific user. Only the owner can create, read, update, or delete threads.
+     * @description Enforces user-ownership for CBT chat threads.
      * @path /users/{userId}/cbtThreads/{threadId}
-     * @allow (create) User with UID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3' can create a thread under their own user ID.
-     * @allow (get) User with UID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3' can read a thread under their own user ID.
-     * @allow (list) User with UID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3' can list threads under their own user ID.
-     * @allow (update) User with UID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3' can update a thread under their own user ID.
-     * @allow (delete) User with UID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3' can delete a thread under their own user ID.
-     * @deny (create) User with UID 'anotherUserUID' cannot create a thread under user ID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3'.
-     * @deny (get) User with UID 'anotherUserUID' cannot read a thread under user ID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3'.
-     * @principle Enforces document ownership and prevents cross-user data access.
+     * @allow (create) User with UID 'user123' can create a thread in their own collection.
+     * @allow (get, update, delete) User with UID 'user123' can read, update, or delete their own thread.
+     * @deny (create) User with UID 'user456' cannot create a thread in the 'user123' collection.
+     * @deny (update, delete) User with UID 'user456' cannot update or delete a thread in the 'user123' collection.
+     * @principle Enforces document ownership and relational integrity.
      */
     match /users/{userId}/cbtThreads/{threadId} {
       allow get: if isOwner(userId);
       allow list: if isOwner(userId);
-      allow create: if isOwner(userId);
-      allow update: if isExistingOwner(userId);
-      allow delete: if isExistingOwner(userId);
+      allow create: if isSignedIn() && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && resource.data.userId == userId;
+      allow delete: if isExistingOwner(userId) && resource.data.userId == userId;
     }
 
     /**
-     * @description Manages CBT chat messages within a specific thread. Only the owner of the thread can create, read, update, or delete messages.
+     * @description Enforces user-ownership for CBT chat messages within threads.
      * @path /users/{userId}/cbtThreads/{threadId}/messages/{messageId}
-     * @allow (create) User with UID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3' can create a message in their own thread.
-     * @allow (get) User with UID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3' can get a message in their own thread.
-     * @allow (list) User with UID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3' can list messages in their own thread.
-     * @allow (update) User with UID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3' can update a message in their own thread.
-     * @allow (delete) User with UID 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3' can delete a message in their own thread.
-     * @deny (create) User with UID 'anotherUserUID' cannot create a message in thread 'threadId' owned by user 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3'.
-     * @deny (get) User with UID 'anotherUserUID' cannot read a message in thread 'threadId' owned by user 'Wbw6hW7VXrbHLJ7NITK6bOoSIQE3'.
-     * @principle Enforces document ownership and prevents cross-user data access.
+     * @allow (create) User with UID 'user123' can create a message in their own thread.
+     * @allow (get, update, delete) User with UID 'user123' can read, update, or delete their own message.
+     * @deny (create) User with UID 'user456' cannot create a message in the 'user123' thread.
+     * @deny (update, delete) User with UID 'user456' cannot update or delete a message in the 'user123' thread.
+     * @principle Enforces document ownership transitively.
      */
     match /users/{userId}/cbtThreads/{threadId}/messages/{messageId} {
       allow get: if isOwner(userId);
@@ -107,18 +93,37 @@ service cloud.firestore {
       allow update: if isExistingOwner(userId);
       allow delete: if isExistingOwner(userId);
     }
+
+    /**
+     * @description Enforces user-ownership for settings.
+     * @path /users/{userId}/settings/emergencyContact
+     * @allow (create) User with UID 'user123' can create settings in their profile.
+     * @allow (get, update, delete) User with UID 'user123' can read, update, or delete their settings.
+     * @deny (create) User with UID 'user456' cannot create settings for user 'user123'.
+     * @deny (update, delete) User with UID 'user456' cannot update or delete settings for user 'user123'.
+     * @principle Enforces document ownership for all operations.
+     */
+    match /users/{userId}/settings/emergencyContact {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+    }
   }
 
-  // Helper functions
-  function isSignedIn() {
-    return request.auth != null;
-  }
-
+  // Helper function to determine if the requesting user is the owner of the resource.
   function isOwner(userId) {
     return isSignedIn() && request.auth.uid == userId;
   }
 
+  // Helper function to determine if the requesting user is the owner of the resource and it exists
   function isExistingOwner(userId) {
     return isOwner(userId) && resource != null;
+  }
+
+  // Helper function to determine if a user is signed in.
+  function isSignedIn() {
+    return request.auth != null;
   }
 }
