@@ -11,7 +11,9 @@ import { MoodInputSchema, MoodOutputSchema, type MoodInput, type MoodOutput } fr
 
 
 export async function calculateMood(input: MoodInput): Promise<MoodOutput> {
-    return moodFlow(input);
+    const result = await moodFlow(input);
+    // Ensure we always return a number, defaulting to 5 if the flow returns null/undefined.
+    return result ?? 5;
 }
 
 
@@ -19,7 +21,7 @@ const moodFlow = ai.defineFlow(
   {
     name: 'moodFlow',
     inputSchema: MoodInputSchema,
-    outputSchema: MoodOutputSchema,
+    outputSchema: MoodOutputSchema.nullable(), // Allow nulls at the flow level
   },
   async (entryText) => {
 
@@ -34,7 +36,12 @@ const moodFlow = ai.defineFlow(
         `,
     });
     
-    const { output } = await moodPrompt(entryText);
-    return output!;
+    try {
+      const { output } = await moodPrompt(entryText);
+      return output;
+    } catch (e) {
+      console.error("Error in mood prompt, defaulting to neutral.", e);
+      return 5;
+    }
   }
 );
