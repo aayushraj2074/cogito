@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import type { Entry } from '@/lib/definitions';
 import { Loader2, Plus, BookText, Smile, Meh, Frown } from 'lucide-react';
 import { format, subDays, parseISO } from 'date-fns';
-import { Area, AreaChart, Pie, PieChart, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
+import { Area, AreaChart, Pie, PieChart, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { ChartTooltipContent } from '@/components/ui/chart';
 
 const fetcher = (url: string) => fetch(url).then((res) => res.json());
