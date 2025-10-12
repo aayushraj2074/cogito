@@ -33,6 +33,15 @@ export type CbtMessage = {
     createdAt: string | Timestamp;
 }
 
+export type Settings = {
+    id: string;
+    emergencyContact?: {
+        name: string;
+        phone: string;
+        relationship: string;
+    }
+}
+
 
 // Genkit/Zod Schemas for mood analysis
 export const MoodInputSchema = z.object({ content: z.string().describe('The text content of the diary entry.') });

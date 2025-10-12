@@ -126,6 +126,28 @@
         "content",
         "createdAt"
       ]
+    },
+    "Settings": {
+      "title": "Settings",
+      "type": "object",
+      "description": "Represents user-configurable settings.",
+      "properties": {
+        "emergencyContact": {
+          "type": "object",
+          "description": "Emergency contact information.",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "phone": {
+              "type": "string"
+            },
+            "relationship": {
+              "type": "string"
+            }
+          }
+        }
+      }
     }
   },
   "auth": {
@@ -158,6 +180,12 @@
         "$ref": "#/entities/CbtMessage"
       },
       "description": "Stores all messages for a specific CBT chat thread."
+    },
+    "/users/{userId}/settings/emergencyContact": {
+      "schema": {
+        "$ref": "#/entities/Settings"
+      },
+      "description": "Stores user settings, including emergency contact information."
     }
   }
 }

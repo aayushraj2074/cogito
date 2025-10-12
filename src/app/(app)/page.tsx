@@ -33,20 +33,6 @@ function toDate(dateValue: string | Timestamp | Date | undefined): Date | null {
   return null;
 }
 
-const getMoodQuote = (score: number | null) => {
-    if (score === null) {
-        return { quote: "Start writing to discover your mood.", author: "Cogito" };
-    }
-    if (score > 7) {
-        return { quote: "The secret of being happy is accepting where you are in life and making the most out of every day.", author: "Unknown" };
-    }
-    if (score > 4) {
-        return { quote: "The best way to predict the future is to create it.", author: "Peter Drucker" };
-    }
-    return { quote: "Even the darkest night will end and the sun will rise.", author: "Victor Hugo" };
-}
-
-
 const processChartData = (entries: Entry[] | undefined) => {
     if (!entries || entries.length === 0) return { moodData: [], moodDistribution: [], cumulativeMood: null };
     
@@ -90,7 +76,6 @@ export default function DashboardPage() {
   const { data: entries, error, isLoading } = useCollection<Entry>(entriesQuery);
   
   const { moodData, moodDistribution, cumulativeMood } = processChartData(entries || undefined);
-  const { quote, author } = getMoodQuote(cumulativeMood);
 
   const moodDistributionConfig = {
     happy: {
@@ -254,7 +239,7 @@ export default function DashboardPage() {
                 </CardContent>
             </Card>
 
-            <Card className="lg:col-span-3">
+            <Card className="md:col-span-2">
                 <CardHeader>
                     <CardTitle>Overall Mood</CardTitle>
                     <CardDescription>Your cumulative mood score based on all entries.</CardDescription>
@@ -272,10 +257,6 @@ export default function DashboardPage() {
                             {cumulativeMood ? cumulativeMood.toFixed(1) : '-'}<span className="text-lg text-muted-foreground">/10</span>
                         </div>
                     </div>
-                    <blockquote className="border-l-4 pl-4 italic text-muted-foreground space-y-2">
-                        <p>"{quote}"</p>
-                        <footer className="text-sm not-italic">- {author}</footer>
-                    </blockquote>
                 </CardContent>
             </Card>
 
