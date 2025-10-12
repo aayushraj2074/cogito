@@ -1,7 +1,9 @@
+import { Timestamp } from "firebase/firestore";
+
 export type User = {
   id: string;
   email: string;
-  passwordHash: string;
+  createdAt: string;
 };
 
 export type Entry = {
@@ -11,6 +13,6 @@ export type Entry = {
   content: string;
   mood: number; // 1-10
   tags: string[];
-  createdAt: string;
+  createdAt: string; // Should be ISO string, but Firestore returns Timestamp
   updatedAt: string;
 };

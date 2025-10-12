@@ -1,13 +1,22 @@
 'use client';
 
-import { useUser } from '@/hooks/use-auth';
+import { useUser } from '@/firebase';
 import { AppHeader } from './app-header';
 import { Loader2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 
 export function ProtectedLayout({ children }: { children: React.ReactNode }) {
-  const { user, isLoading } = useUser();
+  const { user, isUserLoading, userError } = useUser();
+  const router = useRouter();
 
-  if (isLoading) {
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.push('/auth/login');
+    }
+  }, [isUserLoading, user, router]);
+
+  if (isUserLoading || !user) {
     return (
       <div className="flex h-screen w-screen items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -15,10 +24,9 @@ export function ProtectedLayout({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!user) {
-    // The middleware should handle redirection, but this is a fallback.
-    // Returning null or a loading indicator while router pushes.
-    return null;
+  if (userError) {
+     // You can render a dedicated error page here
+     return <div>Something went wrong with authentication.</div>
   }
 
   return (

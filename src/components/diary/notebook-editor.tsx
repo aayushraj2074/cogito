@@ -1,21 +1,17 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useSearchParams } from 'next/navigation';
-import useSWR, { useSWRConfig } from 'swr';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import type { Entry } from '@/lib/definitions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Save, Smile, Meh, Frown, Calendar, Tag, X, Plus } from 'lucide-react';
-
-const fetcher = (url: string) => fetch(url).then((res) => {
-    if (res.status === 404) return null;
-    if (!res.ok) throw new Error('Failed to fetch data');
-    return res.json();
-});
+import { Loader2, Save, Smile, Meh, Frown, Tag, X } from 'lucide-react';
+import { useDoc, useFirebase, useUser, useMemoFirebase } from '@/firebase';
+import { doc, Timestamp } from 'firebase/firestore';
+import { createEntry, updateEntry } from '@/lib/data';
 
 const MoodIcon = ({ mood }: { mood: number }) => {
   if (mood > 7) return <Smile className="h-5 w-5 text-green-500" />;
@@ -26,14 +22,18 @@ const MoodIcon = ({ mood }: { mood: number }) => {
 export function NotebookEditor() {
   const searchParams = useSearchParams();
   const entryId = searchParams.get('id');
-  const { data: entry, error, isLoading: isLoadingEntry } = useSWR<Entry | null>(
-    entryId ? `/api/entries/${entryId}` : null,
-    fetcher
+  const { user } = useUser();
+  const { firestore } = useFirebase();
+  const router = useRouter();
+
+  const entryRef = useMemoFirebase(
+    () => (firestore && user && entryId ? doc(firestore, 'users', user.uid, 'entries', entryId) : null),
+    [firestore, user, entryId]
   );
 
-  const { mutate } = useSWRConfig();
+  const { data: entry, error, isLoading: isLoadingEntry } = useDoc<Entry>(entryRef);
+
   const { toast } = useToast();
-  const router = useRouter();
 
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
@@ -47,11 +47,11 @@ export function NotebookEditor() {
 
   useEffect(() => {
     if (entry) {
-      setTitle(entry.title);
-      setContent(entry.content);
-      setMood(entry.mood);
-      setTags(entry.tags);
-    } else {
+      setTitle(entry.title || '');
+      setContent(entry.content || '');
+      setMood(entry.mood || 5);
+      setTags(entry.tags || []);
+    } else if (!entryId) {
         // Reset form for new entry
         setTitle('');
         setContent('');
@@ -84,44 +84,30 @@ export function NotebookEditor() {
   };
   
   const handleSave = useCallback(async () => {
-    if (!content) {
-      toast({ variant: 'destructive', title: 'Content is empty', description: 'Please write something before saving.' });
+    if (!content || !firestore || !user) {
+      toast({ variant: 'destructive', title: 'Cannot Save', description: 'Content is empty or user is not logged in.' });
       return;
     }
     setIsSaving(true);
     
     const payload = { title: title || 'Untitled', content, mood, tags };
-    const url = entryId ? `/api/entries/${entryId}` : '/api/entries';
-    const method = entryId ? 'PUT' : 'POST';
 
     try {
-      const response = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-
-      const savedEntry = await response.json();
-      if (!response.ok) throw new Error(savedEntry.error || 'Failed to save entry');
-      
-      toast({ title: 'Entry Saved!', description: 'Your thoughts are safe.' });
-
-      // Revalidate entries list and the current entry
-      mutate('/api/entries');
       if (entryId) {
-        mutate(`/api/entries/${entryId}`);
-      }
-      
-      if (!entryId) {
-        // If it's a new entry, redirect to its edit page
-        router.push(`/diary?id=${savedEntry.id}`);
+        updateEntry(firestore, user.uid, entryId, payload);
+        toast({ title: 'Entry Updated!', description: 'Your changes have been saved.' });
+      } else {
+        const newEntryPromise = createEntry(firestore, user.uid, payload);
+        const newEntryRef = await newEntryPromise;
+        toast({ title: 'Entry Saved!', description: 'Your thoughts are safe.' });
+        router.push(`/diary?id=${newEntryRef.id}`);
       }
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Save Failed', description: err.message });
     } finally {
       setIsSaving(false);
     }
-  }, [entryId, title, content, mood, tags, toast, mutate, router]);
+  }, [entryId, title, content, mood, tags, toast, firestore, user, router]);
   
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -139,7 +125,7 @@ export function NotebookEditor() {
     return <div className="flex justify-center items-center h-96"><Loader2 className="h-8 w-8 animate-spin" /></div>;
   }
   if (error) {
-    return <p className="text-destructive">Failed to load entry.</p>;
+    return <p className="text-destructive">Failed to load entry. You might not have permission to view it.</p>;
   }
 
   return (
@@ -212,6 +198,3 @@ export function NotebookEditor() {
     </div>
   );
 }
-
-// Need to import useRouter
-import { useRouter } from 'next/navigation';

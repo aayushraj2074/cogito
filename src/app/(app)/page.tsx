@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import useSWR from 'swr';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import type { Entry } from '@/lib/definitions';
@@ -9,8 +8,8 @@ import { Loader2, Plus, BookText, Smile, Meh, Frown } from 'lucide-react';
 import { format, subDays, parseISO } from 'date-fns';
 import { Area, AreaChart, Pie, PieChart, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent } from '@/components/ui/chart';
-
-const fetcher = (url: string) => fetch(url).then((res) => res.json());
+import { useCollection, useFirebase, useUser, useMemoFirebase } from '@/firebase';
+import { collection, query, where, orderBy } from 'firebase/firestore';
 
 function MoodIcon({ mood }: { mood: number }) {
   if (mood > 7) return <Smile className="h-5 w-5 text-green-500" />;
@@ -25,7 +24,7 @@ const processChartData = (entries: Entry[] | undefined) => {
     
     const moodData = last7Days.map(date => {
         const dateString = format(date, 'yyyy-MM-dd');
-        const entriesForDay = entries.filter(entry => format(parseISO(entry.createdAt), 'yyyy-MM-dd') === dateString);
+        const entriesForDay = entries.filter(entry => entry.createdAt && format(new Date(entry.createdAt), 'yyyy-MM-dd') === dateString);
         const avgMood = entriesForDay.length > 0
             ? entriesForDay.reduce((acc, entry) => acc + entry.mood, 0) / entriesForDay.length
             : 0;
@@ -46,9 +45,16 @@ const processChartData = (entries: Entry[] | undefined) => {
 
 
 export default function DashboardPage() {
-  const { data: entries, error, isLoading } = useSWR<Entry[]>('/api/entries', fetcher);
+  const { user } = useUser();
+  const { firestore } = useFirebase();
+
+  const entriesQuery = useMemoFirebase(() => 
+    firestore && user ? query(collection(firestore, 'users', user.uid, 'entries'), orderBy('createdAt', 'desc')) : null,
+  [firestore, user]);
+
+  const { data: entries, error, isLoading } = useCollection<Entry>(entriesQuery);
   
-  const { moodData, moodDistribution } = processChartData(entries);
+  const { moodData, moodDistribution } = processChartData(entries || undefined);
 
   const moodDistributionConfig = {
     happy: {
@@ -72,7 +78,6 @@ export default function DashboardPage() {
     }
   }
 
-
   if (isLoading) {
     return (
         <div className="flex justify-center items-center h-full">
@@ -80,7 +85,7 @@ export default function DashboardPage() {
         </div>
     );
   }
-  if (error) return <div className="text-destructive">Failed to load dashboard data.</div>;
+  if (error) return <div className="text-destructive">Failed to load dashboard data. Please check your connection and permissions.</div>;
 
   return (
     <div className="space-y-8">
@@ -233,7 +238,7 @@ export default function DashboardPage() {
                                     </div>
                                 </div>
                                 <div className="text-sm text-muted-foreground whitespace-nowrap">
-                                    {new Date(entry.createdAt).toLocaleDateString()}
+                                    {entry.createdAt ? new Date(entry.createdAt).toLocaleDateString() : ''}
                                 </div>
                             </div>
                         </Link>

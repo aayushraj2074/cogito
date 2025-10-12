@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { BookOpen, LogOut, User as UserIcon, MessageSquare } from 'lucide-react';
+import { BookOpen, LogOut, MessageSquare } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import type { User } from '@/lib/definitions';
+import type { User } from 'firebase/auth';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -15,19 +15,19 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { useSWRConfig } from 'swr';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/firebase';
+import { signOut } from 'firebase/auth';
 
-export function AppHeader({ user }: { user: Omit<User, 'passwordHash'> }) {
+export function AppHeader({ user }: { user: User }) {
   const router = useRouter();
   const pathname = usePathname();
+  const auth = useAuth();
   const { toast } = useToast();
-  const { cache } = useSWRConfig();
 
   const handleLogout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' });
-    (cache as Map<any, any>)?.clear(); // Clear SWR cache
+    await signOut(auth);
     toast({
       title: 'Logged Out',
       description: 'You have been successfully logged out.',
@@ -35,8 +35,8 @@ export function AppHeader({ user }: { user: Omit<User, 'passwordHash'> }) {
     router.push('/auth/login');
   };
 
-  const getInitials = (email: string) => {
-    return email.charAt(0).toUpperCase();
+  const getInitials = (email: string | null) => {
+    return email ? email.charAt(0).toUpperCase() : '?';
   };
 
   const navLinks = [

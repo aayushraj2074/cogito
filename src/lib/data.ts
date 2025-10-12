@@ -1,61 +1,78 @@
-import type { User, Entry } from './definitions';
+import {
+  collection,
+  doc,
+  getDocs,
+  getDoc,
+  query,
+  where,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  serverTimestamp,
+  orderBy,
+  Firestore,
+} from 'firebase/firestore';
+import type { Entry, User } from './definitions';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
+import {
+  addDocumentNonBlocking,
+  deleteDocumentNonBlocking,
+  setDocumentNonBlocking,
+  updateDocumentNonBlocking
+} from '@/firebase/non-blocking-updates';
 
-// In-memory store
-let users: User[] = [];
-let entries: Entry[] = [];
-
-// --- User Functions ---
-export const findUserByEmail = async (email: string): Promise<User | undefined> => {
-  return users.find(user => user.email === email);
-};
-
-export const findUserById = async (id: string): Promise<User | undefined> => {
-    return users.find(user => user.id === id);
-};
-
-export const createUser = async (userData: Omit<User, 'id'>): Promise<User> => {
-  const newUser: User = { id: Date.now().toString(), ...userData };
-  users.push(newUser);
-  return newUser;
-};
 
 // --- Entry Functions ---
-export const findEntriesByUserId = async (userId: string): Promise<Entry[]> => {
-  return entries.filter(entry => entry.userId === userId).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-};
-
-export const findEntryById = async (id: string): Promise<Entry | undefined> => {
-  return entries.find(entry => entry.id === id);
-};
-
-export const createEntry = async (entryData: Omit<Entry, 'id' | 'createdAt' | 'updatedAt'>): Promise<Entry> => {
-  const now = new Date().toISOString();
-  const newEntry: Entry = {
-    id: Date.now().toString(),
-    ...entryData,
-    createdAt: now,
-    updatedAt: now,
-  };
-  entries.push(newEntry);
-  return newEntry;
-};
-
-export const updateEntry = async (id: string, updates: Partial<Omit<Entry, 'id' | 'userId' | 'createdAt'>>): Promise<Entry | undefined> => {
-  const entryIndex = entries.findIndex(entry => entry.id === id);
-  if (entryIndex === -1) {
-    return undefined;
+export const getEntries = async (db: Firestore, userId: string): Promise<Entry[]> => {
+  const entriesRef = collection(db, 'users', userId, 'entries');
+  const q = query(entriesRef, orderBy('createdAt', 'desc'));
+  
+  try {
+    const querySnapshot = await getDocs(q);
+    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Entry));
+  } catch (error) {
+    console.error("Error getting entries: ", error);
+    return [];
   }
-  const updatedEntry = {
-    ...entries[entryIndex],
-    ...updates,
-    updatedAt: new Date().toISOString(),
-  };
-  entries[entryIndex] = updatedEntry;
-  return updatedEntry;
 };
 
-export const deleteEntry = async (id: string): Promise<boolean> => {
-  const initialLength = entries.length;
-  entries = entries.filter(entry => entry.id !== id);
-  return entries.length < initialLength;
+export const getEntry = async (db: Firestore, userId: string, entryId: string): Promise<Entry | null> => {
+  const entryRef = doc(db, 'users', userId, 'entries', entryId);
+  try {
+    const docSnap = await getDoc(entryRef);
+    if (docSnap.exists()) {
+      return { id: docSnap.id, ...docSnap.data() } as Entry;
+    } else {
+      return null;
+    }
+  } catch (error) {
+    console.error("Error getting entry: ", error);
+    return null;
+  }
+};
+
+export const createEntry = (db: Firestore, userId: string, entryData: Omit<Entry, 'id' | 'createdAt' | 'updatedAt' | 'userId'>) => {
+  const entriesRef = collection(db, 'users', userId, 'entries');
+  const payload = {
+    ...entryData,
+    userId,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  return addDocumentNonBlocking(entriesRef, payload);
+};
+
+export const updateEntry = (db: Firestore, userId: string, entryId: string, updates: Partial<Omit<Entry, 'id' | 'userId'>>) => {
+  const entryRef = doc(db, 'users', userId, 'entries', entryId);
+  const payload = {
+    ...updates,
+    updatedAt: serverTimestamp(),
+  };
+  updateDocumentNonBlocking(entryRef, payload);
+};
+
+export const deleteEntry = (db: Firestore, userId: string, entryId: string) => {
+  const entryRef = doc(db, 'users', userId, 'entries', entryId);
+  deleteDocumentNonBlocking(entryRef);
 };

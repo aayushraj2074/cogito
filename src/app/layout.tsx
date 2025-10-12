@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import { Toaster } from '@/components/ui/toaster';
 import { GradientBackground } from '@/components/gradient-background';
+import { FirebaseClientProvider } from '@/firebase';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
@@ -19,9 +20,11 @@ export default function RootLayout({
   return (
     <html lang="en" className="h-full">
       <body className={`${inter.variable} font-sans antialiased h-full`}>
-        <GradientBackground />
-        {children}
-        <Toaster />
+        <FirebaseClientProvider>
+          <GradientBackground />
+          {children}
+          <Toaster />
+        </FirebaseClientProvider>
       </body>
     </html>
   );
