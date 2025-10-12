@@ -22,7 +22,7 @@ type DisplayMessage = {
 
 interface CbtChatAreaProps {
   threadId: string | null;
-  onNewThreadCreated: (threadId: string) => void;
+  onNewThreadCreated: (threadId: string | null) => void;
 }
 
 export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) {
@@ -31,6 +31,14 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const { user } = useUser();
   const { firestore } = useFirebase();
+
+  // Special state to handle the UI for starting a brand new chat.
+  const [isNewChat, setIsNewChat] = useState(threadId === null);
+
+  useEffect(() => {
+      setIsNewChat(threadId === null);
+  }, [threadId]);
+
 
   const messagesQuery = useMemoFirebase(() =>
     firestore && user && threadId
@@ -57,10 +65,6 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
     scrollToBottom();
   }, [messages, isLoading]);
 
-  const handleNewChat = () => {
-    onNewThreadCreated(null as any);
-  }
-
   const handleSend = async () => {
     if (input.trim() && user && firestore && !isLoading) {
       const userMessageContent = input;
@@ -82,7 +86,8 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
             await addMessageToThread(firestore, user.uid, currentThreadId, { role: 'user', content: userMessageContent });
 
             // Prepare history for AI
-            const historyForAI = (messages || []).map(m => ({
+            // If it's a new chat, the history is empty. Otherwise, use existing messages.
+            const historyForAI = (isNewChat ? [] : (messages || [])).map(m => ({
                 role: m.role,
                 content: [{ text: m.content }]
             }));
@@ -102,6 +107,7 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
         // Optionally add an error message to the UI
       } finally {
         setIsLoading(false);
+        setIsNewChat(false); // No longer a new chat after the first message
       }
     }
   };
@@ -114,17 +120,33 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
     )
   }
 
-  if (!threadId) {
-    return (
-        <div className="h-full flex flex-col items-center justify-center text-center">
-            <Sparkles className="w-16 h-16 text-muted-foreground/50" />
-            <h2 className="mt-4 text-xl font-semibold">CBT Assistant</h2>
-            <p className="mt-2 text-muted-foreground">Start a new conversation to explore your thoughts.</p>
-            <Button onClick={handleNewChat} className="mt-6">
-                <PlusCircle className="mr-2" />
-                Start New Chat
-            </Button>
-        </div>
+  // This is the view for a completely new chat session, before the first message.
+  if (isNewChat) {
+     return (
+        <Card className="h-full flex flex-col max-w-full mx-auto w-full">
+            <CardContent className="flex-grow pt-6 flex flex-col items-center justify-center text-center">
+                 <Sparkles className="w-16 h-16 text-muted-foreground/50" />
+                <h2 className="mt-4 text-xl font-semibold">CBT Assistant</h2>
+                <p className="mt-2 text-muted-foreground">Start a new conversation to explore your thoughts.</p>
+            </CardContent>
+            <CardFooter>
+                <div className="flex w-full items-center space-x-2">
+                <Input 
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyPress={(e) => e.key === 'Enter' && handleSend()}
+                    placeholder="Type your thoughts here to start..."
+                    disabled={isLoading}
+                    className="flex-grow"
+                    autoFocus
+                />
+                <Button onClick={handleSend} disabled={isLoading || !input.trim()} size="icon">
+                    <Send className="h-4 w-4" />
+                    <span className="sr-only">Send</span>
+                </Button>
+                </div>
+            </CardFooter>
+        </Card>
     );
   }
 
