@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import type { Entry } from '@/lib/definitions';
 import { Loader2, Plus, BookText, Smile, Meh, Frown } from 'lucide-react';
 import { format, subDays, parseISO } from 'date-fns';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis, Tooltip, AreaChart, Area, PieChart, Pie, Cell } from 'recharts';
+import { Area, AreaChart, Pie, PieChart, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
 import { ChartTooltipContent } from '@/components/ui/chart';
 
 const fetcher = (url: string) => fetch(url).then((res) => res.json());
@@ -19,7 +19,7 @@ function MoodIcon({ mood }: { mood: number }) {
 }
 
 const processChartData = (entries: Entry[] | undefined) => {
-    if (!entries || entries.length === 0) return { moodData: [], countData: [], moodDistribution: [] };
+    if (!entries || entries.length === 0) return { moodData: [], moodDistribution: [] };
     
     const last7Days = Array.from({ length: 7 }, (_, i) => subDays(new Date(), i)).reverse();
     
@@ -28,19 +28,10 @@ const processChartData = (entries: Entry[] | undefined) => {
         const entriesForDay = entries.filter(entry => format(parseISO(entry.createdAt), 'yyyy-MM-dd') === dateString);
         const avgMood = entriesForDay.length > 0
             ? entriesForDay.reduce((acc, entry) => acc + entry.mood, 0) / entriesForDay.length
-            : 0; // Use 0 for days with no entries
+            : 0;
         return {
             date: format(date, 'MMM d'),
             mood: avgMood,
-        };
-    });
-
-    const countData = last7Days.map(date => {
-        const dateString = format(date, 'yyyy-MM-dd');
-        const count = entries.filter(entry => format(parseISO(entry.createdAt), 'yyyy-MM-dd') === dateString).length;
-        return {
-            date: format(date, 'MMM d'),
-            entries: count,
         };
     });
 
@@ -50,14 +41,14 @@ const processChartData = (entries: Entry[] | undefined) => {
         { name: 'Sad (1-4)', value: entries.filter(e => e.mood < 5).length, color: 'hsl(var(--chart-1))' },
     ].filter(d => d.value > 0);
 
-    return { moodData, countData, moodDistribution };
+    return { moodData, moodDistribution };
 };
 
 
 export default function DashboardPage() {
   const { data: entries, error, isLoading } = useSWR<Entry[]>('/api/entries', fetcher);
   
-  const { moodData, countData, moodDistribution } = processChartData(entries);
+  const { moodData, moodDistribution } = processChartData(entries);
 
   if (isLoading) {
     return (
@@ -104,14 +95,14 @@ export default function DashboardPage() {
             <Card className="lg:col-span-2">
                 <CardHeader>
                     <CardTitle>Mood Over Last 7 Days</CardTitle>
-                    <CardDescription>Average mood rating per day.</CardDescription>
+                    <CardDescription>Average mood rating per day. (0 means no entry)</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <ResponsiveContainer width="100%" height={300}>
                         <AreaChart data={moodData}>
                             <CartesianGrid strokeDasharray="3 3" />
                             <XAxis dataKey="date" />
-                            <YAxis domain={[1, 10]} />
+                            <YAxis domain={[0, 10]} ticks={[0, 2, 4, 6, 8, 10]} />
                             <Tooltip content={<ChartTooltipContent />} />
                             <defs>
                                 <linearGradient id="moodGradient" x1="0" y1="0" x2="0" y2="1">
@@ -182,7 +173,7 @@ export default function DashboardPage() {
                                     </div>
                                 </div>
                                 <p className="text-sm text-muted-foreground whitespace-nowrap">
-                                    {new Date(entry.updatedAt).toLocaleDateString()}
+                                    {new Date(entry.createdAt).toLocaleDateString()}
                                 </p>
                             </div>
                         </Link>
