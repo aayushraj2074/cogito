@@ -12,7 +12,7 @@ import {
   orderBy,
   Firestore,
 } from 'firebase/firestore';
-import type { Entry, User } from './definitions';
+import type { Entry, User, CbtMessage, CbtThread } from './definitions';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import {
@@ -52,7 +52,7 @@ export const getEntry = async (db: Firestore, userId: string, entryId: string): 
   }
 };
 
-export const createEntry = (db: Firestore, userId: string, entryData: Omit<Entry, 'id' | 'createdAt' | 'updatedAt' | 'userId'>) => {
+export const createEntry = (db: Firestore, userId: string, entryData: Partial<Omit<Entry, 'id' | 'createdAt' | 'updatedAt' | 'userId'>>) => {
   const entriesRef = collection(db, 'users', userId, 'entries');
   const payload = {
     ...entryData,
@@ -75,4 +75,36 @@ export const updateEntry = (db: Firestore, userId: string, entryId: string, upda
 export const deleteEntry = (db: Firestore, userId: string, entryId: string) => {
   const entryRef = doc(db, 'users', userId, 'entries', entryId);
   deleteDocumentNonBlocking(entryRef);
+};
+
+
+// --- CBT Chat Functions ---
+export const createCbtThread = async (db: Firestore, userId: string, title: string) => {
+    const threadsRef = collection(db, 'users', userId, 'cbtThreads');
+    const payload: Omit<CbtThread, 'id'> = {
+        userId,
+        title: title.substring(0, 50), // Truncate title
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+    };
+    return addDoc(threadsRef, payload);
+};
+
+export const addMessageToThread = async (
+    db: Firestore,
+    userId: string,
+    threadId: string,
+    message: Omit<CbtMessage, 'id' | 'createdAt'>
+) => {
+    const messagesRef = collection(db, 'users', userId, 'cbtThreads', threadId, 'messages');
+    const threadRef = doc(db, 'users', userId, 'cbtThreads', threadId);
+
+    const messagePayload = {
+        ...message,
+        createdAt: serverTimestamp(),
+    };
+
+    // This can be done in parallel with a batched write, but sequential is simpler
+    await addDoc(messagesRef, messagePayload);
+    await updateDoc(threadRef, { updatedAt: serverTimestamp() });
 };

@@ -66,6 +66,66 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "CbtThread": {
+      "title": "CBT Chat Thread",
+      "type": "object",
+      "description": "Represents a single conversation thread with the CBT assistant.",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User who owns this thread."
+        },
+        "title": {
+          "type": "string",
+          "description": "A title for the chat thread, often the first user message."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the thread was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp for the last message in the thread.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CbtMessage": {
+      "title": "CBT Chat Message",
+      "type": "object",
+      "description": "Represents a single message within a CBT chat thread.",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": [
+            "user",
+            "model"
+          ],
+          "description": "The role of the message author (user or AI model)."
+        },
+        "content": {
+          "type": "string",
+          "description": "The text content of the message."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the message was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "role",
+        "content",
+        "createdAt"
+      ]
     }
   },
   "auth": {
@@ -86,6 +146,18 @@
         "$ref": "#/entities/Entry"
       },
       "description": "Stores diary entries for each user. The `userId` MUST match the Firebase Auth UID of the user."
+    },
+    "/users/{userId}/cbtThreads/{threadId}": {
+      "schema": {
+        "$ref": "#/entities/CbtThread"
+      },
+      "description": "Stores CBT chat thread metadata for each user."
+    },
+    "/users/{userId}/cbtThreads/{threadId}/messages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/CbtMessage"
+      },
+      "description": "Stores all messages for a specific CBT chat thread."
     }
   }
 }

@@ -18,6 +18,22 @@ export type Entry = {
   updatedAt: string | Timestamp;
 };
 
+export type CbtThread = {
+    id: string;
+    userId: string;
+    title: string;
+    createdAt: string | Timestamp;
+    updatedAt: string | Timestamp;
+}
+
+export type CbtMessage = {
+    id: string;
+    role: 'user' | 'model';
+    content: string;
+    createdAt: string | Timestamp;
+}
+
+
 // Genkit/Zod Schemas for mood analysis
 export const MoodInputSchema = z.string().describe('The text content of the diary entry.');
 export type MoodInput = z.infer<typeof MoodInputSchema>;
