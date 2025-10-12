@@ -16,9 +16,9 @@ export async function calculateMood(input: MoodInput): Promise<MoodOutput> {
         // The flow returns an object { mood: number }, so we extract the number.
         return result.mood;
     } catch (e) {
-        console.error("Mood analysis flow failed, defaulting to 5:", e);
-        // If the flow fails for any reason, return a neutral score.
-        return 5;
+        console.error("Mood analysis flow failed, defaulting to 8:", e);
+        // If the flow fails for any reason, return a positive score.
+        return 8;
     }
 }
 
@@ -58,7 +58,7 @@ const moodFlow = ai.defineFlow(
     // Use .output() which is guaranteed to match the schema or be null.
     const output = llmResponse.output();
     
-    // If output is null or undefined for any reason, default to 5.
-    return output ?? { mood: 5 };
+    // If output is null or undefined for any reason, default to 8.
+    return output ?? { mood: 8 };
   }
 );
