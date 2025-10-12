@@ -16,6 +16,7 @@ export async function calculateMood(input: MoodInput): Promise<MoodOutput> {
         return result.mood;
     } catch (e) {
         console.error("Mood analysis flow failed, defaulting to 5:", e);
+        // If the flow fails for any reason, return a neutral score.
         return 5;
     }
 }
@@ -25,22 +26,30 @@ const moodFlow = ai.defineFlow(
   {
     name: 'moodFlow',
     inputSchema: MoodInputSchema,
-    outputSchema: z.object({ mood: z.number().min(1).max(10) })
+    // The output is an object containing the mood, not just the number.
+    outputSchema: z.object({ mood: z.number().min(1).max(10) }) 
   },
   async (entryText) => {
     
     const llmResponse = await ai.generate({
-        prompt: `Analyze the sentiment of the following diary entry and rate the mood on a scale of 1 to 10, where 1 is extremely negative, 5 is neutral, and 10 is extremely positive.
-
-        Diary Entry:
-        "${entryText}"
-        `,
         model: 'googleai/gemini-2.5-flash',
+        // Use a system prompt for clear, consistent instructions.
+        system: `You are a sentiment analysis expert. Your task is to read a diary entry and rate its overall mood on a scale of 1 to 10.
+        - 1 represents a very negative or depressed state.
+        - 5 represents a neutral or mixed-emotion state.
+        - 10 represents a very happy, joyful, or ecstatic state.
+        Analyze the text provided by the user and determine the most appropriate score. Your response must only be the calculated score.`,
+        prompt: `Diary Entry: "${entryText}"`,
         output: {
+            // Enforce the output schema to get reliable JSON.
             schema: z.object({ mood: z.number().min(1).max(10).describe("The mood score from 1 to 10.") })
         }
     });
 
-    return llmResponse.output() ?? { mood: 5 };
+    // Use .output() which is guaranteed to match the schema or be null.
+    const output = llmResponse.output();
+    
+    // If output is null or undefined for any reason, default to 5.
+    return output ?? { mood: 5 };
   }
 );
