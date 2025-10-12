@@ -155,7 +155,7 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
 
   if (isNewChat && !optimisticMessages.length) {
      return (
-        <Card className="h-full flex flex-col max-w-full mx-auto w-full">
+        <Card className="h-[600px] flex flex-col max-w-full mx-auto w-full">
             <CardContent className="flex-grow pt-6 flex flex-col items-center justify-center text-center">
                  <Sparkles className="w-16 h-16 text-muted-foreground/50" />
                 <h2 className="mt-4 text-xl font-semibold">Daisy CBT Assistant</h2>
@@ -183,7 +183,7 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
   }
 
   return (
-    <Card className="h-full flex flex-col max-w-full mx-auto w-full">
+    <Card className="h-[600px] flex flex-col max-w-full mx-auto w-full">
       <CardContent className="flex-1 overflow-hidden pt-6">
         <ScrollArea className="h-full pr-4" viewportRef={viewportRef}>
           <div className="space-y-6">
