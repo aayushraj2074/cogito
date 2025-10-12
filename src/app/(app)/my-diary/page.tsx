@@ -34,8 +34,9 @@ function toDate(dateValue: string | Timestamp | Date | undefined): Date | null {
 }
 
 function MoodIcon({ mood }: { mood: number }) {
-  if (mood > 7) return <Smile className="h-5 w-5 text-green-500" />;
-  if (mood > 4) return <Meh className="h-5 w-5 text-yellow-500" />;
+  const score = mood || 5; // Default to neutral if mood is not present
+  if (score > 7) return <Smile className="h-5 w-5 text-green-500" />;
+  if (score > 4) return <Meh className="h-5 w-5 text-yellow-500" />;
   return <Frown className="h-5 w-5 text-red-500" />;
 }
 
