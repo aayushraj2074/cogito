@@ -93,34 +93,34 @@ export default function ApiDocsPage() {
   "password": "yourstrongpassword"
 }`}</CodeBlock>
               <h3 className="font-semibold">Responses</h3>
-              <p><Badge variant="secondary">201 Created</Badge> - Success. Returns user object without password hash.</p>
+              <div className="text-sm"><Badge variant="secondary">201 Created</Badge> - Success. Returns user object without password hash.</div>
               <CodeBlock>{`{
   "user": {
     "id": "171...",
     "email": "user@example.com"
   }
 }`}</CodeBlock>
-              <p><Badge variant="destructive">409 Conflict</Badge> - User with this email already exists.</p>
-              <p><Badge variant="destructive">422 Unprocessable Entity</Badge> - Invalid input.</p>
+              <div className="text-sm"><Badge variant="destructive">409 Conflict</Badge> - User with this email already exists.</div>
+              <div className="text-sm"><Badge variant="destructive">422 Unprocessable Entity</Badge> - Invalid input.</div>
             </Endpoint>
             
             <Endpoint method="POST" path="/api/auth/login" description="Authenticate and receive a JWT cookie." auth={false}>
               <h3 className="font-semibold">Example `curl`</h3>
               <CodeBlock>{"curl -X POST -H \"Content-Type: application/json\" -d '{\"email\":\"user@example.com\",\"password\":\"yourpassword\"}' http://localhost:3000/api/auth/login"}</CodeBlock>
               <h3 className="font-semibold">Responses</h3>
-              <p><Badge variant="secondary">200 OK</Badge> - Success. Sets `token` cookie and returns user object.</p>
-              <p><Badge variant="destructive">401 Unauthorized</Badge> - Invalid credentials.</p>
+              <div className="text-sm"><Badge variant="secondary">200 OK</Badge> - Success. Sets `token` cookie and returns user object.</div>
+              <div className="text-sm"><Badge variant="destructive">401 Unauthorized</Badge> - Invalid credentials.</div>
             </Endpoint>
 
             <Endpoint method="POST" path="/api/auth/logout" description="Log out and clear the auth cookie." auth={false}>
                  <h3 className="font-semibold">Responses</h3>
-                 <p><Badge variant="secondary">200 OK</Badge> - Success. Clears the `token` cookie.</p>
+                 <div className="text-sm"><Badge variant="secondary">200 OK</Badge> - Success. Clears the `token` cookie.</div>
             </Endpoint>
 
              <Endpoint method="GET" path="/api/auth/me" description="Get the profile of the currently logged-in user." auth={true}>
                  <h3 className="font-semibold">Responses</h3>
-                 <p><Badge variant="secondary">200 OK</Badge> - Success. Returns user object.</p>
-                 <p><Badge variant="destructive">401 Unauthorized</Badge> - Not authenticated.</p>
+                 <div className="text-sm"><Badge variant="secondary">200 OK</Badge> - Success. Returns user object.</div>
+                 <div className="text-sm"><Badge variant="destructive">401 Unauthorized</Badge> - Not authenticated.</div>
             </Endpoint>
           </div>
 
@@ -159,7 +159,7 @@ export default function ApiDocsPage() {
                     </TableBody>
                 </Table>
                 <h3 className="font-semibold">Responses</h3>
-                <p><Badge variant="secondary">201 Created</Badge> - Returns the newly created entry object.</p>
+                <div className="text-sm"><Badge variant="secondary">201 Created</Badge> - Returns the newly created entry object.</div>
             </Endpoint>
 
             <Endpoint method="GET" path="/api/entries/:id" description="Retrieve a single entry by its ID." auth={true} />
@@ -171,12 +171,12 @@ export default function ApiDocsPage() {
   "mood": 7
 }`}</CodeBlock>
                 <h3 className="font-semibold">Responses</h3>
-                <p><Badge variant="secondary">200 OK</Badge> - Returns the fully updated entry object.</p>
+                <div className="text-sm"><Badge variant="secondary">200 OK</Badge> - Returns the fully updated entry object.</div>
             </Endpoint>
             
             <Endpoint method="DELETE" path="/api/entries/:id" description="Delete an entry by its ID." auth={true}>
                  <h3 className="font-semibold">Responses</h3>
-                 <p><Badge variant="secondary">204 No Content</Badge> - Success. No response body.</p>
+                 <div className="text-sm"><Badge variant="secondary">204 No Content</Badge> - Success. No response body.</div>
             </Endpoint>
           </div>
         </div>
