@@ -53,7 +53,7 @@ const moodFlow = ai.defineFlow(
       },
     });
 
-    const output = llmResponse.output();
+    const output = llmResponse.output;
     
     // If the model output is valid, use its score. Otherwise, default to 8.
     const score = output?.mood ?? 8;
