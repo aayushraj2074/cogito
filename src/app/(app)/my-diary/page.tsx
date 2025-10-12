@@ -5,7 +5,7 @@ import Link from 'next/link';
 import type { Entry } from '@/lib/definitions';
 import { useCollection, useFirebase, useUser, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy } from 'firebase/firestore';
-import { Loader2, Smile, Meh, Frown, BookText } from 'lucide-react';
+import { Loader2, Smile, Meh, Frown, BookText, Plus } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -72,7 +72,7 @@ function EntryCard({ entry }: { entry: Entry }) {
     );
 }
 
-export default function AllEntriesPage() {
+export default function MyDiaryPage() {
     const { user } = useUser();
     const { firestore } = useFirebase();
     const [currentPage, setCurrentPage] = useState(1);
@@ -100,7 +100,15 @@ export default function AllEntriesPage() {
 
     return (
         <div className="space-y-8">
-            <h1 className="text-3xl font-bold tracking-tight">All Entries</h1>
+            <div className="flex justify-between items-center">
+                <h1 className="text-3xl font-bold tracking-tight">My Diary</h1>
+                <Link href="/diary">
+                    <Button className="bg-gradient-to-r from-primary to-accent text-primary-foreground">
+                        <Plus className="mr-2 h-4 w-4" />
+                        Add Entry
+                    </Button>
+                </Link>
+            </div>
             
             {!entries || entries.length === 0 ? (
                 <div className="text-center py-20 border-2 border-dashed rounded-lg">
