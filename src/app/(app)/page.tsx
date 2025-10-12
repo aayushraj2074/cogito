@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import type { Entry } from '@/lib/definitions';
 import { Loader2, Plus, BookText, Smile, Meh, Frown } from 'lucide-react';
 import { format, subDays, parseISO } from 'date-fns';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis, Tooltip, LineChart, Line } from 'recharts';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis, Tooltip, AreaChart, Area, PieChart, Pie, Cell } from 'recharts';
 import { ChartTooltipContent } from '@/components/ui/chart';
 
 const fetcher = (url: string) => fetch(url).then((res) => res.json());
@@ -18,8 +18,8 @@ function MoodIcon({ mood }: { mood: number }) {
   return <Frown className="h-5 w-5 text-red-500" />;
 }
 
-const processChartData = (entries: Entry[]) => {
-    if (!entries || entries.length === 0) return { moodData: [], countData: [] };
+const processChartData = (entries: Entry[] | undefined) => {
+    if (!entries || entries.length === 0) return { moodData: [], countData: [], moodDistribution: [] };
     
     const last7Days = Array.from({ length: 7 }, (_, i) => subDays(new Date(), i)).reverse();
     
@@ -28,7 +28,7 @@ const processChartData = (entries: Entry[]) => {
         const entriesForDay = entries.filter(entry => format(parseISO(entry.createdAt), 'yyyy-MM-dd') === dateString);
         const avgMood = entriesForDay.length > 0
             ? entriesForDay.reduce((acc, entry) => acc + entry.mood, 0) / entriesForDay.length
-            : null;
+            : 0; // Use 0 for days with no entries
         return {
             date: format(date, 'MMM d'),
             mood: avgMood,
@@ -44,14 +44,20 @@ const processChartData = (entries: Entry[]) => {
         };
     });
 
-    return { moodData, countData };
+    const moodDistribution = [
+        { name: 'Happy (8-10)', value: entries.filter(e => e.mood > 7).length, color: 'hsl(var(--chart-2))' },
+        { name: 'Neutral (5-7)', value: entries.filter(e => e.mood >= 5 && e.mood <= 7).length, color: 'hsl(var(--chart-4))' },
+        { name: 'Sad (1-4)', value: entries.filter(e => e.mood < 5).length, color: 'hsl(var(--chart-1))' },
+    ].filter(d => d.value > 0);
+
+    return { moodData, countData, moodDistribution };
 };
 
 
 export default function DashboardPage() {
   const { data: entries, error, isLoading } = useSWR<Entry[]>('/api/entries', fetcher);
   
-  const { moodData, countData } = processChartData(entries || []);
+  const { moodData, countData, moodDistribution } = processChartData(entries);
 
   if (isLoading) {
     return (
@@ -94,44 +100,69 @@ export default function DashboardPage() {
              </div>
          </div>
       ) : (
-        <div className="grid gap-8 md:grid-cols-2">
-            <Card>
+        <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
+            <Card className="lg:col-span-2">
                 <CardHeader>
                     <CardTitle>Mood Over Last 7 Days</CardTitle>
                     <CardDescription>Average mood rating per day.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <ResponsiveContainer width="100%" height={300}>
-                        <LineChart data={moodData}>
+                        <AreaChart data={moodData}>
                             <CartesianGrid strokeDasharray="3 3" />
                             <XAxis dataKey="date" />
                             <YAxis domain={[1, 10]} />
                             <Tooltip content={<ChartTooltipContent />} />
-                            <Line type="monotone" dataKey="mood" stroke="hsl(var(--primary))" strokeWidth={2} activeDot={{ r: 8 }} />
-                        </LineChart>
+                            <defs>
+                                <linearGradient id="moodGradient" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8}/>
+                                    <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
+                                </linearGradient>
+                            </defs>
+                            <Area type="monotone" dataKey="mood" stroke="hsl(var(--primary))" fill="url(#moodGradient)" strokeWidth={2} />
+                        </AreaChart>
                     </ResponsiveContainer>
                 </CardContent>
             </Card>
 
-            <Card>
+             <Card>
                 <CardHeader>
-                    <CardTitle>Entries Per Day</CardTitle>
-                    <CardDescription>Number of entries written in the last 7 days.</CardDescription>
+                    <CardTitle>Mood Distribution</CardTitle>
+                    <CardDescription>A breakdown of your moods.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <ResponsiveContainer width="100%" height={300}>
-                        <BarChart data={countData}>
-                            <CartesianGrid strokeDasharray="3 3" />
-                            <XAxis dataKey="date" />
-                            <YAxis />
-                            <Tooltip content={<ChartTooltipContent />} />
-                            <Bar dataKey="entries" fill="hsl(var(--accent))" radius={[4, 4, 0, 0]} />
-                        </BarChart>
+                         <PieChart>
+                            <Tooltip content={<ChartTooltipContent hideLabel />} />
+                            <Pie
+                                data={moodDistribution}
+                                dataKey="value"
+                                nameKey="name"
+                                cx="50%"
+                                cy="50%"
+                                outerRadius={100}
+                                labelLine={false}
+                                label={({ cx, cy, midAngle, innerRadius, outerRadius, percent }) => {
+                                    const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
+                                    const x = cx + radius * Math.cos(-midAngle * (Math.PI / 180));
+                                    const y = cy + radius * Math.sin(-midAngle * (Math.PI / 180));
+                                    return (
+                                    <text x={x} y={y} fill="white" textAnchor="middle" dominantBaseline="central">
+                                        {`${(percent * 100).toFixed(0)}%`}
+                                    </text>
+                                    );
+                                }}
+                            >
+                                {moodDistribution.map((entry) => (
+                                    <Cell key={`cell-${entry.name}`} fill={entry.color} />
+                                ))}
+                            </Pie>
+                        </PieChart>
                     </ResponsiveContainer>
                 </CardContent>
             </Card>
 
-            <Card className="md:col-span-2">
+            <Card className="lg:col-span-3">
                 <CardHeader>
                     <CardTitle>Recent Entries</CardTitle>
                     <CardDescription>Your last few diary entries.</CardDescription>
