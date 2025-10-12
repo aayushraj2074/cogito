@@ -4,12 +4,13 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import type { Entry } from '@/lib/definitions';
-import { Loader2, Plus, BookText, Smile, Meh, Frown } from 'lucide-react';
+import { Loader2, Plus, BookText, Smile, Meh, Frown, Quote } from 'lucide-react';
 import { format, subDays, parseISO } from 'date-fns';
 import { Area, AreaChart, Pie, PieChart, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent } from '@/components/ui/chart';
 import { useCollection, useFirebase, useUser, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy, Timestamp } from 'firebase/firestore';
+import { Progress } from '@/components/ui/progress';
 
 function MoodIcon({ mood }: { mood: number }) {
   if (mood > 7) return <Smile className="h-5 w-5 text-green-500" />;
@@ -32,8 +33,22 @@ function toDate(dateValue: string | Timestamp | Date | undefined): Date | null {
   return null;
 }
 
+const getMoodQuote = (score: number | null) => {
+    if (score === null) {
+        return { quote: "Start writing to discover your mood.", author: "Cogito" };
+    }
+    if (score > 7) {
+        return { quote: "The secret of being happy is accepting where you are in life and making the most out of every day.", author: "Unknown" };
+    }
+    if (score > 4) {
+        return { quote: "The best way to predict the future is to create it.", author: "Peter Drucker" };
+    }
+    return { quote: "Even the darkest night will end and the sun will rise.", author: "Victor Hugo" };
+}
+
+
 const processChartData = (entries: Entry[] | undefined) => {
-    if (!entries || entries.length === 0) return { moodData: [], moodDistribution: [] };
+    if (!entries || entries.length === 0) return { moodData: [], moodDistribution: [], cumulativeMood: null };
     
     const last7Days = Array.from({ length: 7 }, (_, i) => subDays(new Date(), i)).reverse();
     
@@ -58,7 +73,9 @@ const processChartData = (entries: Entry[] | undefined) => {
         { name: 'Sad (1-4)', value: entries.filter(e => e.mood < 5).length, color: 'hsl(var(--chart-1))' },
     ].filter(d => d.value > 0);
 
-    return { moodData, moodDistribution };
+    const cumulativeMood = entries.reduce((acc, entry) => acc + entry.mood, 0) / entries.length;
+
+    return { moodData, moodDistribution, cumulativeMood };
 };
 
 
@@ -72,7 +89,8 @@ export default function DashboardPage() {
 
   const { data: entries, error, isLoading } = useCollection<Entry>(entriesQuery);
   
-  const { moodData, moodDistribution } = processChartData(entries || undefined);
+  const { moodData, moodDistribution, cumulativeMood } = processChartData(entries || undefined);
+  const { quote, author } = getMoodQuote(cumulativeMood);
 
   const moodDistributionConfig = {
     happy: {
@@ -238,6 +256,31 @@ export default function DashboardPage() {
 
             <Card className="lg:col-span-3">
                 <CardHeader>
+                    <CardTitle>Overall Mood</CardTitle>
+                    <CardDescription>Your cumulative mood score based on all entries.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                    <div className="flex items-center gap-4">
+                        <div className="flex-1 space-y-2">
+                             <div className="flex justify-between text-sm text-muted-foreground">
+                                <span>Feeling Low</span>
+                                <span>Feeling Great</span>
+                            </div>
+                            <Progress value={cumulativeMood ? cumulativeMood * 10 : 50} className="h-3" />
+                        </div>
+                        <div className="font-bold text-3xl text-right w-20">
+                            {cumulativeMood ? cumulativeMood.toFixed(1) : '-'}<span className="text-lg text-muted-foreground">/10</span>
+                        </div>
+                    </div>
+                    <blockquote className="border-l-4 pl-4 italic text-muted-foreground space-y-2">
+                        <p>"{quote}"</p>
+                        <footer className="text-sm not-italic">- {author}</footer>
+                    </blockquote>
+                </CardContent>
+            </Card>
+
+            <Card className="lg:col-span-3">
+                <CardHeader>
                     <CardTitle>Recent Entries</CardTitle>
                     <CardDescription>Your last few diary entries.</CardDescription>
                 </CardHeader>
@@ -272,3 +315,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
