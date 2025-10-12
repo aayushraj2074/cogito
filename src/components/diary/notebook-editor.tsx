@@ -7,11 +7,23 @@ import type { Entry } from '@/lib/definitions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Save, Tag, X, Sparkles, Smile, Meh, Frown } from 'lucide-react';
+import { Loader2, Save, Tag, X, Sparkles, Smile, Meh, Frown, Trash2 } from 'lucide-react';
 import { useDoc, useFirebase, useUser, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
-import { createEntry, updateEntry } from '@/lib/data';
+import { createEntry, updateEntry, deleteEntry } from '@/lib/data';
 import { calculateMood } from '@/ai/flows/mood-flow';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+
 
 function MoodDisplay({ mood }: { mood: number | undefined }) {
     if (mood === undefined || mood === null) {
@@ -50,14 +62,16 @@ function MoodDisplay({ mood }: { mood: number | undefined }) {
 
 export function NotebookEditor() {
   const searchParams = useSearchParams();
-  const entryId = searchParams.get('id');
+  const router = useRouter();
+  // Using a ref to track the current entry ID to avoid stale closures in debounced functions
+  const entryIdRef = useRef(searchParams.get('id'));
+
   const { user } = useUser();
   const { firestore } = useFirebase();
-  const router = useRouter();
 
   const entryRef = useMemoFirebase(
-    () => (firestore && user && entryId ? doc(firestore, 'users', user.uid, 'entries', entryId) : null),
-    [firestore, user, entryId]
+    () => (firestore && user && entryIdRef.current ? doc(firestore, 'users', user.uid, 'entries', entryIdRef.current) : null),
+    [firestore, user, entryIdRef.current]
   );
 
   const { data: entry, error, isLoading: isLoadingEntry } = useDoc<Entry>(entryRef);
@@ -70,9 +84,17 @@ export function NotebookEditor() {
   const [tagInput, setTagInput] = useState('');
   const [wordCount, setWordCount] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [mood, setMood] = useState<number | undefined>(undefined);
+  const [isDirty, setIsDirty] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const debounceTimer = useRef<NodeJS.Timeout | null>(null);
+
+  // Update entryId ref when search params change
+  useEffect(() => {
+    entryIdRef.current = searchParams.get('id');
+  }, [searchParams]);
 
   useEffect(() => {
     if (entry) {
@@ -80,14 +102,16 @@ export function NotebookEditor() {
       setContent(entry.content || '');
       setMood(entry.mood);
       setTags(entry.tags || []);
-    } else if (!entryId) {
+      setIsDirty(false); // Reset dirty state after loading
+    } else if (!entryIdRef.current) {
         // Reset form for new entry
         setTitle('');
         setContent('');
         setMood(undefined);
         setTags([]);
+        setIsDirty(false);
     }
-  }, [entry, entryId]);
+  }, [entry]);
 
   useEffect(() => {
     setWordCount(content.split(/\s+/).filter(Boolean).length);
@@ -103,6 +127,7 @@ export function NotebookEditor() {
       const newTag = tagInput.trim();
       if (newTag && !tags.includes(newTag)) {
         setTags([...tags, newTag]);
+        setIsDirty(true);
       }
       setTagInput('');
     }
@@ -110,11 +135,14 @@ export function NotebookEditor() {
 
   const removeTag = (tagToRemove: string) => {
     setTags(tags.filter((tag) => tag !== tagToRemove));
+    setIsDirty(true);
   };
   
-  const handleSave = useCallback(async () => {
-    if (!content || !firestore || !user) {
-      toast({ variant: 'destructive', title: 'Cannot Save', description: 'Content is empty or user is not logged in.' });
+  const handleSave = useCallback(async (isAutoSave = false) => {
+    if (!isDirty || !content || !firestore || !user) {
+      if (!content && !isAutoSave) {
+          toast({ variant: 'destructive', title: 'Cannot Save', description: 'Content cannot be empty.' });
+      }
       return;
     }
     setIsSaving(true);
@@ -130,33 +158,57 @@ export function NotebookEditor() {
         tags 
       };
 
-      if (entryId) {
-        await updateEntry(firestore, user.uid, entryId, payload);
-        toast({ title: 'Entry Updated!', description: 'Your changes have been saved.' });
+      if (entryIdRef.current) {
+        await updateEntry(firestore, user.uid, entryIdRef.current, payload);
+        if (!isAutoSave) {
+          toast({ title: 'Entry Updated!', description: 'Your changes have been saved.' });
+        }
       } else {
         const newEntryRef = await createEntry(firestore, user.uid, payload);
-        toast({ title: 'Entry Saved!', description: 'Your new entry was saved successfully.' });
-        router.push(`/diary?id=${newEntryRef.id}`);
+        entryIdRef.current = newEntryRef.id; // Start auto-saving to the new entry
+        if (!isAutoSave) {
+          toast({ title: 'Entry Saved!', description: 'Your new entry was saved successfully.' });
+        }
+        // Update URL without a full page reload to enable auto-saving for the new doc
+        router.replace(`/diary?id=${newEntryRef.id}`, { scroll: false });
       }
+      setIsDirty(false);
     } catch (err: any) {
       console.error("Error saving entry:", err);
-      toast({ variant: 'destructive', title: 'Save Failed', description: err.message || "Couldn't analyze mood or save entry." });
+      if (!isAutoSave) {
+        toast({ variant: 'destructive', title: 'Save Failed', description: err.message || "Couldn't save entry." });
+      }
     } finally {
       setIsSaving(false);
     }
-  }, [entryId, title, content, tags, toast, firestore, user, router]);
-  
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-        e.preventDefault();
-        handleSave();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleSave]);
+  }, [title, content, tags, toast, firestore, user, router, isDirty]);
 
+  // Auto-save logic
+  useEffect(() => {
+    if (isDirty) {
+      if (debounceTimer.current) clearTimeout(debounceTimer.current);
+      debounceTimer.current = setTimeout(() => {
+        handleSave(true);
+      }, 2000); // 2-second debounce
+    }
+    return () => {
+      if (debounceTimer.current) clearTimeout(debounceTimer.current);
+    };
+  }, [title, content, tags, isDirty, handleSave]);
+  
+  const handleDeleteConfirm = async () => {
+    if (!entryIdRef.current || !firestore || !user) return;
+    setIsDeleting(true);
+    try {
+      await deleteEntry(firestore, user.uid, entryIdRef.current);
+      toast({ title: 'Entry Deleted', description: 'Your entry has been permanently removed.' });
+      router.push('/my-diary');
+    } catch (err: any) {
+      console.error("Error deleting entry:", err);
+      toast({ variant: 'destructive', title: 'Delete Failed', description: err.message || "Couldn't delete entry." });
+      setIsDeleting(false);
+    }
+  }
 
   if (isLoadingEntry) {
     return <div className="flex justify-center items-center h-96"><Loader2 className="h-8 w-8 animate-spin" /></div>;
@@ -174,15 +226,41 @@ export function NotebookEditor() {
       <div className="notebook-paper">
         <div className="absolute top-4 right-8 flex items-center gap-4">
             <span className="text-sm text-muted-foreground">{wordCount} words</span>
-            <Button onClick={handleSave} disabled={isSaving} className="bg-gradient-to-r from-primary to-accent text-primary-foreground">
-                {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+             {isSaving && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /><span>Saving...</span></div>}
+            <Button onClick={() => handleSave(false)} disabled={isSaving || !isDirty} className="bg-gradient-to-r from-primary to-accent text-primary-foreground">
+                <Save className="mr-2 h-4 w-4" />
                 Save
             </Button>
+            {entryIdRef.current && (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="destructive" disabled={isDeleting}>
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Delete
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      This action cannot be undone. This will permanently delete your diary entry.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDeleteConfirm}>
+                      {isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                      Continue
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )}
         </div>
         
         <Input 
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => { setTitle(e.target.value); setIsDirty(true); }}
           placeholder="Your Title Here..."
           className="text-3xl font-bold border-none shadow-none focus-visible:ring-0 p-0 mb-4 h-auto bg-transparent notebook-textarea"
           style={{ lineHeight: '2.5rem' }}
@@ -191,7 +269,7 @@ export function NotebookEditor() {
         <textarea
           ref={textareaRef}
           value={content}
-          onChange={(e) => setContent(e.target.value)}
+          onChange={(e) => { setContent(e.target.value); setIsDirty(true); }}
           placeholder="What's on your mind?"
           className="w-full min-h-[50vh] bg-transparent border-none p-0 focus:outline-none resize-none overflow-hidden text-base notebook-textarea"
         />
