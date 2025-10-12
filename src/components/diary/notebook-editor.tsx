@@ -129,22 +129,13 @@ export function NotebookEditor() {
         mood: calculatedMood ?? 8, 
         tags 
       };
-      
-      const quotes = [
-        "Your thoughts are now saved and sound.",
-        "Well done for taking the time to reflect.",
-        "Every entry is a step on your journey.",
-        "Your story matters.",
-        "Reflection is the lamp of the heart."
-      ];
-      const randomQuote = quotes[Math.floor(Math.random() * quotes.length)];
 
       if (entryId) {
         await updateEntry(firestore, user.uid, entryId, payload);
-        toast({ title: 'Entry Updated!', description: randomQuote });
+        toast({ title: 'Entry Updated!', description: 'Your changes have been saved.' });
       } else {
         const newEntryRef = await createEntry(firestore, user.uid, payload);
-        toast({ title: 'Entry Saved!', description: randomQuote });
+        toast({ title: 'Entry Saved!', description: 'Your new entry was saved successfully.' });
         router.push(`/diary?id=${newEntryRef.id}`);
       }
     } catch (err: any) {
