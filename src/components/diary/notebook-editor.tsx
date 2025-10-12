@@ -120,7 +120,7 @@ export function NotebookEditor() {
     setIsSaving(true);
     
     try {
-      const { score: calculatedMood, llmResponse } = await calculateMood({ content });
+      const calculatedMood = await calculateMood({ content });
       setMood(calculatedMood);
 
       const payload = { 
@@ -130,7 +130,7 @@ export function NotebookEditor() {
         tags 
       };
       
-      const toastDescription = `Gemini calculated a mood score of ${calculatedMood}/10. Raw response: ${llmResponse}`;
+      const toastDescription = `Gemini calculated a mood score of ${calculatedMood}/10.`;
 
       if (entryId) {
         await updateEntry(firestore, user.uid, entryId, payload);

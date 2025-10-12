@@ -2,7 +2,7 @@
 /**
  * @fileOverview A Genkit flow to analyze the mood of a text entry.
  *
- * - calculateMood - A function that takes text and returns a mood score from 1-10 and the raw LLM response.
+ * - calculateMood - A function that takes text and returns a mood score from 1-10.
  */
 
 import { ai } from '@/ai/genkit';
@@ -42,10 +42,7 @@ const moodFlow = ai.defineFlow(
   {
     name: 'moodFlow',
     inputSchema: MoodInputSchema,
-    outputSchema: z.object({
-      score: z.number(),
-      llmResponse: z.string(),
-    }),
+    outputSchema: z.number(),
   },
   async ({ content }) => {
     // Call the prompt with the provided content.
@@ -55,7 +52,7 @@ const moodFlow = ai.defineFlow(
     // If the model output is valid, use its score. Otherwise, default to 8.
     const score = output?.mood ?? 8;
 
-    return { score, llmResponse: llmResponse.text };
+    return score;
   }
 );
 
@@ -65,13 +62,13 @@ const moodFlow = ai.defineFlow(
  */
 export async function calculateMood(
   input: MoodInput
-): Promise<{ score: number; llmResponse: string }> {
+): Promise<number> {
   try {
     const result = await moodFlow(input);
     return result;
   } catch (e: any) {
     console.error('Mood analysis flow failed:', e);
-    // If the entire flow fails, return a default score and a failure message.
-    return { score: 8, llmResponse: `Flow failed: ${e.message || 'Unknown error'}` };
+    // If the entire flow fails, return a default score.
+    return 8;
   }
 }
