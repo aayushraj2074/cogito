@@ -56,7 +56,6 @@ const TypingIndicator = () => (
 export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) {
   const [input, setInput] = useState('');
   const [isAiResponding, setIsAiResponding] = useState(false);
-  const scrollAreaRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const { user } = useUser();
   const { firestore } = useFirebase();
@@ -93,6 +92,7 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
   };
 
   useEffect(() => {
+    // Add a small delay to allow the DOM to update before scrolling
     setTimeout(() => scrollToBottom(), 100);
   }, [optimisticMessages, isAiResponding]);
 
@@ -184,7 +184,7 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
 
   return (
     <Card className="h-full flex flex-col max-w-full mx-auto w-full">
-      <CardContent className="flex-grow overflow-hidden pt-6">
+      <CardContent className="flex-1 overflow-hidden pt-6">
         <ScrollArea className="h-full pr-4" viewportRef={viewportRef}>
           <div className="space-y-6">
             {optimisticMessages.map((message) => (
