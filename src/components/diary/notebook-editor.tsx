@@ -121,16 +121,23 @@ export function NotebookEditor() {
     
     try {
       const calculatedMood = await calculateMood(content);
+      // Update local state to immediately show the new mood
       setMood(calculatedMood);
 
-      const payload = { title: title || 'Untitled', content, mood: calculatedMood, tags };
+      const payload = { 
+        title: title || 'Untitled', 
+        content, 
+        mood: calculatedMood, 
+        tags 
+      };
 
       if (entryId) {
         updateEntry(firestore, user.uid, entryId, payload);
-        toast({ title: 'Entry Updated!', description: 'Your changes have been saved.' });
+        toast({ title: 'Entry Updated!', description: 'Your changes and new mood score have been saved.' });
       } else {
         const newEntryRef = await createEntry(firestore, user.uid, payload);
-        toast({ title: 'Entry Saved!', description: 'Your thoughts are safe.' });
+        toast({ title: 'Entry Saved!', description: 'Your thoughts and new mood score are safe.' });
+        // Redirect to the new entry's edit page
         router.push(`/diary?id=${newEntryRef.id}`);
       }
     } catch (err: any) {
