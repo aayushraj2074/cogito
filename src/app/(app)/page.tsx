@@ -9,12 +9,27 @@ import { format, subDays, parseISO } from 'date-fns';
 import { Area, AreaChart, Pie, PieChart, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent } from '@/components/ui/chart';
 import { useCollection, useFirebase, useUser, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy } from 'firebase/firestore';
+import { collection, query, where, orderBy, Timestamp } from 'firebase/firestore';
 
 function MoodIcon({ mood }: { mood: number }) {
   if (mood > 7) return <Smile className="h-5 w-5 text-green-500" />;
   if (mood > 4) return <Meh className="h-5 w-5 text-yellow-500" />;
   return <Frown className="h-5 w-5 text-red-500" />;
+}
+
+// Helper function to convert various date formats to a Date object
+function toDate(dateValue: string | Timestamp | Date | undefined): Date | null {
+  if (!dateValue) return null;
+  if (dateValue instanceof Timestamp) {
+    return dateValue.toDate();
+  }
+  if (typeof dateValue === 'string') {
+    return parseISO(dateValue);
+  }
+  if (dateValue instanceof Date) {
+    return dateValue;
+  }
+  return null;
 }
 
 const processChartData = (entries: Entry[] | undefined) => {
@@ -24,7 +39,10 @@ const processChartData = (entries: Entry[] | undefined) => {
     
     const moodData = last7Days.map(date => {
         const dateString = format(date, 'yyyy-MM-dd');
-        const entriesForDay = entries.filter(entry => entry.createdAt && format(new Date(entry.createdAt), 'yyyy-MM-dd') === dateString);
+        const entriesForDay = entries.filter(entry => {
+            const entryDate = toDate(entry.createdAt);
+            return entryDate && format(entryDate, 'yyyy-MM-dd') === dateString;
+        });
         const avgMood = entriesForDay.length > 0
             ? entriesForDay.reduce((acc, entry) => acc + entry.mood, 0) / entriesForDay.length
             : 0;
@@ -225,24 +243,27 @@ export default function DashboardPage() {
                 </CardHeader>
                 <CardContent>
                     <div className="space-y-4">
-                        {entries.slice(0, 5).map((entry) => (
-                        <Link href={`/diary?id=${entry.id}`} key={entry.id}>
-                            <div className="flex items-center justify-between p-3 -mx-3 rounded-lg hover:bg-secondary transition-colors">
-                                <div className="flex items-center gap-4">
-                                    <MoodIcon mood={entry.mood} />
-                                    <div>
-                                    <div className="font-semibold">{entry.title}</div>
-                                    <div className="text-sm text-muted-foreground truncate max-w-md">
-                                        {entry.content}
+                        {entries.slice(0, 5).map((entry) => {
+                          const entryDate = toDate(entry.createdAt);
+                          return (
+                            <Link href={`/diary?id=${entry.id}`} key={entry.id}>
+                                <div className="flex items-center justify-between p-3 -mx-3 rounded-lg hover:bg-secondary transition-colors">
+                                    <div className="flex items-center gap-4">
+                                        <MoodIcon mood={entry.mood} />
+                                        <div>
+                                        <div className="font-semibold">{entry.title}</div>
+                                        <div className="text-sm text-muted-foreground truncate max-w-md">
+                                            {entry.content}
+                                        </div>
+                                        </div>
                                     </div>
+                                    <div className="text-sm text-muted-foreground whitespace-nowrap">
+                                        {entryDate ? entryDate.toLocaleDateString() : ''}
                                     </div>
                                 </div>
-                                <div className="text-sm text-muted-foreground whitespace-nowrap">
-                                    {entry.createdAt ? new Date(entry.createdAt).toLocaleDateString() : ''}
-                                </div>
-                            </div>
-                        </Link>
-                        ))}
+                            </Link>
+                          );
+                        })}
                     </div>
                 </CardContent>
             </Card>

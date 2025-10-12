@@ -3,7 +3,7 @@ import { Timestamp } from "firebase/firestore";
 export type User = {
   id: string;
   email: string;
-  createdAt: string;
+  createdAt: string | Timestamp;
 };
 
 export type Entry = {
@@ -13,6 +13,6 @@ export type Entry = {
   content: string;
   mood: number; // 1-10
   tags: string[];
-  createdAt: string; // Should be ISO string, but Firestore returns Timestamp
-  updatedAt: string;
+  createdAt: string | Timestamp; 
+  updatedAt: string | Timestamp;
 };
