@@ -10,15 +10,13 @@ import { z } from 'zod';
 import { MoodInputSchema, MoodOutputSchema, type MoodInput, type MoodOutput } from '@/lib/definitions';
 
 
-export async function calculateMood(input: MoodInput): Promise<MoodOutput> {
+export async function calculateMood(input: MoodInput): Promise<{ score: MoodOutput; llmResponse: string }> {
     try {
-        const result = await moodFlow(input);
-        // The flow returns an object { mood: number }, so we extract the number.
-        return result.mood;
+        const { score, llmResponse } = await moodFlow(input);
+        return { score, llmResponse };
     } catch (e) {
         console.error("Mood analysis flow failed, defaulting to 8:", e);
-        // If the flow fails for any reason, return a positive score.
-        return 8;
+        return { score: 8, llmResponse: "Flow failed" };
     }
 }
 
@@ -27,14 +25,15 @@ const moodFlow = ai.defineFlow(
   {
     name: 'moodFlow',
     inputSchema: MoodInputSchema,
-    // The output is an object containing the mood, not just the number.
-    outputSchema: z.object({ mood: z.number().min(1).max(10) }) 
+    outputSchema: z.object({ 
+        score: z.number().min(1).max(10),
+        llmResponse: z.string(),
+    })
   },
   async (entryText) => {
     
     const llmResponse = await ai.generate({
         model: 'googleai/gemini-2.5-flash',
-        // Use a system prompt for clear, consistent instructions.
         system: `You are a sentiment analysis expert. Your task is to read a diary entry and rate its overall mood on a scale of 1 to 10.
         Your response must be a JSON object with a single key "mood" containing your score.
         Use the following scale to guide your rating:
@@ -50,15 +49,13 @@ const moodFlow = ai.defineFlow(
         - 10: Pure Joy & Elation. Overwhelmingly positive, ecstatic, or blissful state.`,
         prompt: `Diary Entry: "${entryText.content}"`,
         output: {
-            // Enforce the output schema to get reliable JSON.
             schema: z.object({ mood: z.number().min(1).max(10).describe("The mood score from 1 to 10.") })
         }
     });
 
-    // Use .output() which is guaranteed to match the schema or be null.
     const output = llmResponse.output();
+    const score = output?.mood ?? 8;
     
-    // If output is null or undefined for any reason, default to 8.
-    return output ?? { mood: 8 };
+    return { score, llmResponse: llmResponse.text };
   }
 );
