@@ -19,8 +19,9 @@ import {
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Invalid email address.' }),
@@ -49,10 +50,11 @@ export function RegisterForm() {
       const user = userCredential.user;
 
       // Create user profile in Firestore
-      await setDoc(doc(firestore, 'users', user.uid), {
+      const userDocRef = doc(firestore, 'users', user.uid);
+      setDocumentNonBlocking(userDocRef, {
         email: user.email,
-        createdAt: new Date().toISOString(),
-      });
+        createdAt: serverTimestamp(),
+      }, { merge: false });
 
       toast({
         title: 'Registration Successful',
