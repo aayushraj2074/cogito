@@ -90,7 +90,6 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
     if (input.trim() && user && firestore && !isAiResponding) {
       const userMessageContent = input;
       setInput('');
-      setIsAiResponding(true);
       
       startTransition(() => {
         setOptimisticMessages({
@@ -100,6 +99,8 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
             isOptimistic: true,
         });
       });
+      
+      setIsAiResponding(true);
 
       let currentThreadId = threadId;
 
@@ -108,7 +109,6 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
             const newThreadRef = await createCbtThread(firestore, user.uid, userMessageContent);
             onNewThreadCreated(newThreadRef.id);
             currentThreadId = newThreadRef.id;
-            // No need to set isNewChat(false) here, it will be handled by useEffect on threadId change
         }
 
         if (currentThreadId) {
@@ -124,7 +124,6 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
                 message: userMessageContent
             });
             
-            // The useCollection hook will receive this new message and update the UI
             await addMessageToThread(firestore, user.uid, currentThreadId, { role: 'model', content: responseText });
         }
 
@@ -144,7 +143,7 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
     )
   }
 
-  if (isNewChat && !isPending && !isAiResponding) {
+  if (isNewChat && !optimisticMessages.length) {
      return (
         <Card className="h-full flex flex-col max-w-full mx-auto w-full">
             <CardContent className="flex-grow pt-6 flex flex-col items-center justify-center text-center">
