@@ -36,7 +36,7 @@ export default function CbtPage() {
   }
 
   return (
-    <div className="h-full -my-8 flex">
+    <div className="h-full flex">
       <CbtSidebar
         selectedThreadId={selectedThreadId}
         onSelectThread={handleSelectThread}
