@@ -128,20 +128,15 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
         if (currentThreadId) {
             await addMessageToThread(firestore, user.uid, currentThreadId, { role: 'user', content: userMessageContent });
 
-            // Construct the history, including the new user message
-            const baseHistory = (messages || []).map(m => ({
+            // Construct the history from the messages state
+            const historyForAI = (messages || []).map(m => ({
                 role: m.role,
                 content: [{ text: m.content }]
             }));
             
-            // The history for the AI now includes the previous messages
-            const historyForAI = [
-                ...baseHistory
-            ];
-            
             const responseText = await cbtChat({
-                history: historyForAI,
-                message: userMessageContent // The new message is the prompt
+                history: historyForAI, // Pass the existing conversation as history
+                message: userMessageContent // Pass the new user message as the prompt
             });
             
             await addMessageToThread(firestore, user.uid, currentThreadId, { role: 'model', content: responseText });
