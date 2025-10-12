@@ -168,7 +168,7 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
                     className="flex-grow"
                     autoFocus
                 />
-                <Button onClick={handleSend} disabled={isAiResponding || !input.trim()} size="icon">
+                <Button onClick={handleSend} disabled={isAiResponding || !input.trim()}>
                     <Send className="h-4 w-4" />
                     <span className="sr-only">Send</span>
                 </Button>
@@ -244,7 +244,7 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
             disabled={isAiResponding}
             className="flex-grow"
           />
-          <Button onClick={handleSend} disabled={isAiResponding || !input.trim()} size="icon">
+          <Button onClick={handleSend} disabled={isAiResponding || !input.trim()}>
             <Send className="h-4 w-4" />
             <span className="sr-only">Send</span>
           </Button>
