@@ -12,7 +12,7 @@ import { MoodInputSchema, MoodOutputSchema, type MoodInput, type MoodOutput } fr
 
 export async function calculateMood(input: MoodInput): Promise<MoodOutput> {
     const result = await moodFlow(input);
-    // Ensure we always return a number, defaulting to 5 if the flow returns a non-numeric value.
+    // The flow now guarantees a number, but we keep this as a final safety net.
     if (typeof result === 'number' && !isNaN(result)) {
         return result;
     }
@@ -24,15 +24,16 @@ const moodFlow = ai.defineFlow(
   {
     name: 'moodFlow',
     inputSchema: MoodInputSchema,
-    outputSchema: z.number().min(1).max(10).nullable(), // The final output of the flow should be a number or null.
+    // The final output of the flow itself is guaranteed to be a number.
+    outputSchema: z.number().min(1).max(10),
   },
   async (entryText) => {
 
-    // The prompt's output can be a string or a number, since the LLM might return "7" instead of 7.
     const moodPrompt = ai.definePrompt({
         name: 'moodPrompt',
         input: { schema: z.string() },
-        output: { schema: z.union([z.number(), z.string()]) },
+        // The direct output from the LLM can be a number or a string.
+        output: { schema: z.union([z.number(), z.string(), z.null()]) },
         prompt: `Analyze the sentiment of the following diary entry and rate the mood on a scale of 1 to 10, where 1 is extremely negative, 5 is neutral, and 10 is extremely positive. Respond with ONLY a single number representing the score.
 
         Diary Entry:
@@ -42,19 +43,18 @@ const moodFlow = ai.defineFlow(
     
     const { output } = await moodPrompt(entryText);
     
-    // Coerce the output to a number.
+    // Coerce the output to a number robustly.
     if (typeof output === 'string') {
         const parsed = parseInt(output, 10);
-        if (!isNaN(parsed)) {
+        if (!isNaN(parsed) && parsed >= 1 && parsed <= 10) {
             return parsed;
         }
     }
-    if (typeof output === 'number') {
+    if (typeof output === 'number' && output >= 1 && output <= 10) {
         return output;
     }
 
-    // If parsing fails or output is not a number/string, return null.
-    // The calling function (calculateMood) will handle this null by defaulting to 5.
-    return null;
+    // If parsing fails or the output is invalid (e.g., null, or a non-numeric string), default to 5.
+    return 5;
   }
 );
