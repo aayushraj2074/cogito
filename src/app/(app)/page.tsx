@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import type { Entry } from '@/lib/definitions';
 import { Loader2, Plus, BookText, Smile, Meh, Frown } from 'lucide-react';
-import { format, subDays } from 'date-fns';
+import { format, subDays, parseISO } from 'date-fns';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis, Tooltip, LineChart, Line } from 'recharts';
 import { ChartTooltipContent } from '@/components/ui/chart';
 
@@ -25,7 +25,7 @@ const processChartData = (entries: Entry[]) => {
     
     const moodData = last7Days.map(date => {
         const dateString = format(date, 'yyyy-MM-dd');
-        const entriesForDay = entries.filter(entry => format(new Date(entry.createdAt), 'yyyy-MM-dd') === dateString);
+        const entriesForDay = entries.filter(entry => format(parseISO(entry.createdAt), 'yyyy-MM-dd') === dateString);
         const avgMood = entriesForDay.length > 0
             ? entriesForDay.reduce((acc, entry) => acc + entry.mood, 0) / entriesForDay.length
             : null;
@@ -37,7 +37,7 @@ const processChartData = (entries: Entry[]) => {
 
     const countData = last7Days.map(date => {
         const dateString = format(date, 'yyyy-MM-dd');
-        const count = entries.filter(entry => format(new Date(entry.createdAt), 'yyyy-MM-dd') === dateString).length;
+        const count = entries.filter(entry => format(parseISO(entry.createdAt), 'yyyy-MM-dd') === dateString).length;
         return {
             date: format(date, 'MMM d'),
             entries: count,

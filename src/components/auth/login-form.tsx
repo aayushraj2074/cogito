@@ -62,7 +62,6 @@ export function LoginForm() {
       // Optimistically update user data and redirect
       await mutate('/api/auth/me');
       router.push('/');
-      router.refresh();
 
     } catch (error: any) {
       toast({

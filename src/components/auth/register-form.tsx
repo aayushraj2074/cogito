@@ -61,7 +61,6 @@ export function RegisterForm() {
 
       await mutate('/api/auth/me');
       router.push('/');
-      router.refresh();
 
     } catch (error: any) {
       toast({
