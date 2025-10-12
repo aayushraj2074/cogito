@@ -1,0 +1,95 @@
+/**
+ * @fileoverview Firestore Security Rules for Cogito Diary App
+ *
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model for both user profiles and diary entries.
+ * Each user can only create, read, update, and delete their own data.
+ *
+ * Data Structure:
+ * - /users/{userId}: Stores user profile data. The 'userId' path segment must match the authenticated user's UID.
+ * - /users/{userId}/entries/{entryId}: Stores diary entries. Each entry contains a 'userId' field that must match the 'userId' path segment.
+ *
+ * Key Security Decisions:
+ * - Users can only access their own user document and diary entries.
+ * - Listing all users is disallowed.
+ *
+ * Denormalization for Authorization:
+ * - The 'Entry' documents denormalize the 'userId' field, which is essential for securing access to the entries. This avoids costly 'get()' operations.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Controls access to user profile documents.
+     * @path /users/{userId}
+     * @allow (create) - User with UID 'user_abc' can create their own user document at /users/user_abc if the 'id' field matches the UID.
+     * @allow (get) - User with UID 'user_abc' can get their own user document at /users/user_abc.
+     * @allow (update) - User with UID 'user_abc' can update their own user document at /users/user_abc.
+     * @allow (delete) - User with UID 'user_abc' can delete their own user document at /users/user_abc.
+     * @deny (create) - User with UID 'user_xyz' cannot create a user document at /users/user_abc.
+     * @deny (get) - User with UID 'user_xyz' cannot get the user document at /users/user_abc.
+     * @deny (update) - User with UID 'user_xyz' cannot update the user document at /users/user_abc.
+     * @deny (delete) - User with UID 'user_xyz' cannot delete the user document at /users/user_abc.
+     * @principle Enforces strict user ownership.
+     */
+    match /users/{userId} {
+      // Helper function to check if the authenticated user is the owner of the document.
+      function isOwner(userId) {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      // Helper function to check if the authenticated user is the existing owner of the document.
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if false; // Listing all users is not allowed.
+
+      // Allow the user to create their own document, but enforce that the ID matches their auth UID.
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+
+      // On update, enforce that the 'id' field (representing the user ID) is immutable.
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Controls access to diary entries for a specific user.
+     * @path /users/{userId}/entries/{entryId}
+     * @allow (create) - User with UID 'user_abc' can create an entry under /users/user_abc/entries/{entryId} if the 'userId' field in the entry matches 'user_abc'.
+     * @allow (get) - User with UID 'user_abc' can get an entry under /users/user_abc/entries/{entryId}.
+     * @allow (update) - User with UID 'user_abc' can update an entry under /users/user_abc/entries/{entryId} if they are the owner.
+     * @allow (delete) - User with UID 'user_abc' can delete an entry under /users/user_abc/entries/{entryId} if they are the owner.
+     * @deny (create) - User with UID 'user_xyz' cannot create an entry under /users/user_abc/entries/{entryId}.
+     * @deny (get) - User with UID 'user_xyz' cannot get an entry under /users/user_abc/entries/{entryId}.
+     * @deny (update) - User with UID 'user_xyz' cannot update an entry under /users/user_abc/entries/{entryId}.
+     * @deny (delete) - User with UID 'user_xyz' cannot delete an entry under /users/user_abc/entries/{entryId}.
+     * @principle Enforces user ownership of diary entries, authorization independence, and data integrity.
+     */
+    match /users/{userId}/entries/{entryId} {
+      // Helper function to check if the authenticated user is the owner of the entry.
+      function isOwner(userId) {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      // Helper function to check if the authenticated user is the existing owner of the entry.
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+
+      // On create, enforce that the 'userId' field matches the path.
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+
+      // On update, enforce that the 'userId' field is immutable and the user is the owner.
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+}

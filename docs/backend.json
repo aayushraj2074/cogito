@@ -1,0 +1,136 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user account in the Cogito Diary app.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address.",
+          "format": "email"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the user account was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the user account was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Entry": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Entry",
+      "type": "object",
+      "description": "Represents a diary entry created by a user.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the entry."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User who created this entry. (Relationship: User 1:N Entry)"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the diary entry."
+        },
+        "content": {
+          "type": "string",
+          "description": "The main content of the diary entry."
+        },
+        "mood": {
+          "type": "number",
+          "description": "Mood rating associated with the entry (1-10)."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Tags associated with the entry.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the entry was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the entry was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "content",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profile information. Uses path-based ownership for private user data.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user. This MUST match the Firebase Auth UID."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/entries/{entryId}",
+        "definition": {
+          "entityName": "Entry",
+          "schema": {
+            "$ref": "#/backend/entities/Entry"
+          },
+          "description": "Stores diary entries for each user. Includes denormalized 'userId' for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user who owns this entry. This MUST match the Firebase Auth UID."
+            },
+            {
+              "name": "entryId",
+              "description": "The unique identifier for the entry."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to ensure security, scalability, and debuggability, adhering to the core principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), and QAPs (Rules are not Filters). Authorization Independence is achieved by denormalizing the `userId` from the User document into each Entry document. This allows security rules to validate the user's ownership of an entry without needing to perform a `get()` operation to retrieve the user's data. QAPs are supported via structural segregation using path-based ownership, since all entries are children of a user document, listing operations are secure. The structure is designed to support ownership, timestamps, and data integrity. The path `/users/{userId}/entries/{entryId}` makes the intent clear, allowing for straightforward security rules based solely on `request.auth.uid`."
+  }
+}
