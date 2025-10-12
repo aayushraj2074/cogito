@@ -62,7 +62,7 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
   };
 
   useEffect(() => {
-    scrollToBottom();
+    setTimeout(() => scrollToBottom(), 100);
   }, [messages, isLoading]);
 
   const handleSend = async () => {
@@ -185,7 +185,8 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
                         <AvatarFallback><Bot size={18}/></AvatarFallback>
                     </Avatar>
                     <div className="rounded-lg px-4 py-3 max-w-[85%] bg-secondary flex items-center shadow-sm">
-                        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground"/>
+                        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground mr-2"/>
+                        <span className="text-muted-foreground text-sm italic">Bot is typing...</span>
                     </div>
                 </div>
             )}

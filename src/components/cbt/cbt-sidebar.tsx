@@ -43,7 +43,8 @@ export function CbtSidebar({ selectedThreadId, onSelectThread }: CbtSidebarProps
     onSelectThread(null);
   };
   
-  const handleDelete = async (threadId: string) => {
+  const handleDelete = async (e: React.MouseEvent, threadId: string) => {
+    e.stopPropagation(); // Prevent the thread from being selected
     if (!user || !firestore) return;
     
     // Note: This does not delete subcollections in the client.
@@ -57,7 +58,7 @@ export function CbtSidebar({ selectedThreadId, onSelectThread }: CbtSidebarProps
   };
 
   return (
-    <aside className="w-64 h-full border-r pr-4 flex flex-col">
+    <aside className="w-80 h-full border-r pr-4 flex flex-col shrink-0">
       <div className="p-2">
         <Button onClick={handleNewChat} className="w-full">
           <PlusCircle className="mr-2" />
@@ -87,7 +88,7 @@ export function CbtSidebar({ selectedThreadId, onSelectThread }: CbtSidebarProps
                 </button>
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
-                    <Button variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 opacity-0 group-hover:opacity-100">
+                    <Button variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 opacity-0 group-hover:opacity-100" onClick={(e) => e.stopPropagation()}>
                         <Trash2 className="w-4 h-4 text-muted-foreground" />
                     </Button>
                   </AlertDialogTrigger>
@@ -100,7 +101,7 @@ export function CbtSidebar({ selectedThreadId, onSelectThread }: CbtSidebarProps
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                       <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={() => handleDelete(thread.id)} className="bg-destructive hover:bg-destructive/90">
+                      <AlertDialogAction onClick={(e) => handleDelete(e, thread.id)} className="bg-destructive hover:bg-destructive/90">
                         Delete
                       </AlertDialogAction>
                     </AlertDialogFooter>
