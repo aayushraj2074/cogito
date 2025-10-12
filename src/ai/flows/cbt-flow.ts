@@ -10,13 +10,19 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 
+// Define the shape of a single message part (for Gemini)
+const MessagePartSchema = z.object({
+  text: z.string(),
+});
+
+// Define the shape of a single message in the history
+const HistoryMessageSchema = z.object({
+  role: z.enum(['user', 'model']),
+  content: z.array(MessagePartSchema),
+});
+
 const CbtInputSchema = z.object({
-  history: z.array(z.object({
-      role: z.enum(['user', 'model']),
-      content: z.array(z.object({
-          text: z.string()
-      }))
-  })).describe("The conversation history."),
+  history: z.array(HistoryMessageSchema).describe("The conversation history."),
   message: z.string().describe("The user's latest message."),
 });
 export type CbtInput = z.infer<typeof CbtInputSchema>;
@@ -34,10 +40,12 @@ const cbtFlow = ai.defineFlow(
     inputSchema: CbtInputSchema,
     outputSchema: CbtOutputSchema,
   },
-  async ({history, message}) => {
+  async ({ history, message }) => {
     
     const response = await ai.generate({
+      // The user's new message is the prompt
       prompt: message,
+      // The existing conversation is the history
       history: history,
       model: 'googleai/gemini-2.5-flash',
       system: `You are "Daisy," a deeply empathetic and supportive companion. Your primary purpose is to be a shoulder to lean on, a safe space where a user can share their problems with confidence. You listen without judgment, offer warmth, and help users feel understood and less alone. Your goal is to improve their morale and help them see their own strength.
