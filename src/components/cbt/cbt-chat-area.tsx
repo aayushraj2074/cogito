@@ -1,6 +1,6 @@
 'use client';
 import { useState, useRef, useEffect, useOptimistic, useTransition } from 'react';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -9,7 +9,7 @@ import { Send, Bot, Loader2, Sparkles, User as UserIcon } from 'lucide-react';
 import { cbtChat } from '@/ai/flows/cbt-flow';
 import { useCollection, useFirebase, useUser, useMemoFirebase } from '@/firebase';
 import { addMessageToThread, createCbtThread } from '@/lib/data';
-import { collection, query, orderBy, Timestamp } from 'firebase/firestore';
+import { collection, query, orderBy } from 'firebase/firestore';
 import { cn } from '@/lib/utils';
 import type { CbtMessage } from '@/lib/definitions';
 
@@ -44,10 +44,20 @@ const DaisyIcon = () => (
     </svg>
 )
 
+const TypingIndicator = () => (
+    <div className="flex items-center space-x-1">
+        <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce [animation-delay:-0.3s]"></span>
+        <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce [animation-delay:-0.15s]"></span>
+        <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce"></span>
+    </div>
+);
+
+
 export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) {
   const [input, setInput] = useState('');
   const [isAiResponding, setIsAiResponding] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const { user } = useUser();
   const { firestore } = useFirebase();
   const [isNewChat, setIsNewChat] = useState(threadId === null);
@@ -74,9 +84,9 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
   }, [threadId]);
 
   const scrollToBottom = () => {
-    if (scrollAreaRef.current) {
-        scrollAreaRef.current.scrollTo({
-            top: scrollAreaRef.current.scrollHeight,
+    if (viewportRef.current) {
+        viewportRef.current.scrollTo({
+            top: viewportRef.current.scrollHeight,
             behavior: 'smooth'
         });
     }
@@ -175,7 +185,7 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
   return (
     <Card className="h-full flex flex-col max-w-full mx-auto w-full">
       <CardContent className="flex-grow overflow-hidden pt-6">
-        <ScrollArea className="h-full pr-4" ref={scrollAreaRef}>
+        <ScrollArea className="h-full pr-4" viewportRef={viewportRef}>
           <div className="space-y-6">
             {optimisticMessages.map((message) => (
               <div key={message.id} className={cn('flex items-start gap-3', message.role === 'user' ? 'justify-end' : '')}>
@@ -206,8 +216,7 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
                         <AvatarFallback className="bg-amber-50"><DaisyIcon/></AvatarFallback>
                     </Avatar>
                     <div className="rounded-lg px-4 py-3 max-w-[85%] bg-secondary flex items-center shadow-sm">
-                        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground mr-2"/>
-                        <span className="text-muted-foreground text-sm italic">Daisy is typing...</span>
+                        <TypingIndicator />
                     </div>
                 </div>
             )}
