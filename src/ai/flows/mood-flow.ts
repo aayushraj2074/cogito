@@ -36,10 +36,18 @@ const moodFlow = ai.defineFlow(
         model: 'googleai/gemini-2.5-flash',
         // Use a system prompt for clear, consistent instructions.
         system: `You are a sentiment analysis expert. Your task is to read a diary entry and rate its overall mood on a scale of 1 to 10.
-        - 1 represents a very negative, depressed, or sad state.
-        - 5 represents a neutral or mixed-emotion state.
-        - 10 represents a very happy, joyful, or ecstatic state.
-        Analyze the text provided by the user and determine the most appropriate score. Your response must be a JSON object with a single key "mood" containing your score.`,
+        Your response must be a JSON object with a single key "mood" containing your score.
+        Use the following scale to guide your rating:
+        - 1: Overwhelmingly Negative. Feelings of despair, deep sadness, grief, or hopelessness.
+        - 2: Very Negative. Strong feelings of sadness, anger, anxiety, or loneliness.
+        - 3: Negative. Clear presence of negative emotions like frustration, worry, or disappointment.
+        - 4: Slightly Negative. A hint of negativity, feeling down, bothered, or pessimistic.
+        - 5: Neutral. The text is objective, unemotional, or contains an equal balance of positive and negative feelings.
+        - 6: Slightly Positive. A hint of optimism, feeling okay, content, or mildly pleased.
+        - 7: Positive. Clear presence of positive emotions like happiness, gratitude, or relief.
+        - 8: Very Positive. Strong feelings of joy, excitement, or pride.
+        - 9: Extremely Positive. Expresses deep happiness, success, and well-being.
+        - 10: Pure Joy & Elation. Overwhelmingly positive, ecstatic, or blissful state.`,
         prompt: `Diary Entry: "${entryText}"`,
         output: {
             // Enforce the output schema to get reliable JSON.
