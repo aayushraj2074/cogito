@@ -36,12 +36,7 @@ const moodFlow = ai.defineFlow(
         `,
     });
     
-    try {
-      const { output } = await moodPrompt(entryText);
-      return output;
-    } catch (e) {
-      console.error("Error in mood prompt, defaulting to neutral.", e);
-      return 5;
-    }
+    const { output } = await moodPrompt(entryText);
+    return output;
   }
 );
