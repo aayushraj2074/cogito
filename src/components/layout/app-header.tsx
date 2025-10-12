@@ -41,7 +41,7 @@ export function AppHeader({ user }: { user: User }) {
 
   const navLinks = [
       { href: '/', label: 'Dashboard' },
-      { href: '/diary', label: 'Diary' },
+      { href: '/entries', label: 'Entries' },
       { href: '/cbt', label: 'CBT Chat' },
   ]
 
