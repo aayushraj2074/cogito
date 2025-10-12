@@ -120,7 +120,7 @@ export function NotebookEditor() {
     setIsSaving(true);
     
     try {
-      const calculatedMood = await calculateMood(content);
+      const calculatedMood = await calculateMood({ content });
       setMood(calculatedMood);
 
       const payload = { 

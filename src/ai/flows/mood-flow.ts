@@ -48,7 +48,7 @@ const moodFlow = ai.defineFlow(
         - 8: Very Positive. Strong feelings of joy, excitement, or pride.
         - 9: Extremely Positive. Expresses deep happiness, success, and well-being.
         - 10: Pure Joy & Elation. Overwhelmingly positive, ecstatic, or blissful state.`,
-        prompt: `Diary Entry: "${entryText}"`,
+        prompt: `Diary Entry: "${entryText.content}"`,
         output: {
             // Enforce the output schema to get reliable JSON.
             schema: z.object({ mood: z.number().min(1).max(10).describe("The mood score from 1 to 10.") })
