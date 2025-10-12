@@ -66,14 +66,12 @@ export const createEntry = (db: Firestore, userId: string, entryData: Partial<Om
 
 export const updateEntry = (db: Firestore, userId: string, entryId: string, updates: Partial<Omit<Entry, 'id' | 'userId'>>) => {
   const entryRef = doc(db, 'users', userId, 'entries', entryId);
-  
-  const payload = {
+  // Using updateDoc directly and ensuring updatedAt is always included.
+  // The check for undefined values now happens in the component before this is called.
+  return updateDoc(entryRef, {
     ...updates,
     updatedAt: serverTimestamp(),
-  };
-
-  // Using updateDoc directly
-  return updateDoc(entryRef, payload);
+  });
 };
 
 export const deleteEntry = (db: Firestore, userId: string, entryId: string) => {
