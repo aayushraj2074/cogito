@@ -7,11 +7,46 @@ import type { Entry } from '@/lib/definitions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Save, Tag, X, Sparkles } from 'lucide-react';
+import { Loader2, Save, Tag, X, Sparkles, Smile, Meh, Frown } from 'lucide-react';
 import { useDoc, useFirebase, useUser, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import { createEntry, updateEntry } from '@/lib/data';
 import { calculateMood } from '@/ai/flows/mood-flow';
+
+function MoodDisplay({ mood }: { mood: number | undefined }) {
+    if (mood === undefined || mood === null) {
+        return (
+            <div className="text-sm text-muted-foreground bg-secondary/50 rounded-md p-3">
+                The mood for this entry will be automatically calculated when you save.
+            </div>
+        );
+    }
+
+    let MoodIcon, moodLabel, colorClass;
+    if (mood > 7) {
+        MoodIcon = Smile;
+        moodLabel = 'Happy';
+        colorClass = 'text-green-500';
+    } else if (mood > 4) {
+        MoodIcon = Meh;
+        moodLabel = 'Neutral';
+        colorClass = 'text-yellow-500';
+    } else {
+        MoodIcon = Frown;
+        moodLabel = 'Sad';
+        colorClass = 'text-red-500';
+    }
+
+    return (
+        <div className="flex items-center gap-4 bg-secondary/50 rounded-md p-3">
+            <MoodIcon className={`w-8 h-8 ${colorClass}`} />
+            <div>
+                <div className="font-semibold">{moodLabel}</div>
+                <div className="text-sm text-muted-foreground">Mood score: {mood}/10</div>
+            </div>
+        </div>
+    );
+}
 
 export function NotebookEditor() {
   const searchParams = useSearchParams();
@@ -35,7 +70,7 @@ export function NotebookEditor() {
   const [tagInput, setTagInput] = useState('');
   const [wordCount, setWordCount] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
-  const [mood, setMood] = useState(5);
+  const [mood, setMood] = useState<number | undefined>(undefined);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -43,13 +78,13 @@ export function NotebookEditor() {
     if (entry) {
       setTitle(entry.title || '');
       setContent(entry.content || '');
-      setMood(entry.mood || 5);
+      setMood(entry.mood);
       setTags(entry.tags || []);
     } else if (!entryId) {
         // Reset form for new entry
         setTitle('');
         setContent('');
-        setMood(5);
+        setMood(undefined);
         setTags([]);
     }
   }, [entry, entryId]);
@@ -94,8 +129,7 @@ export function NotebookEditor() {
         updateEntry(firestore, user.uid, entryId, payload);
         toast({ title: 'Entry Updated!', description: 'Your changes have been saved.' });
       } else {
-        const newEntryPromise = createEntry(firestore, user.uid, payload);
-        const newEntryRef = await newEntryPromise;
+        const newEntryRef = await createEntry(firestore, user.uid, payload);
         toast({ title: 'Entry Saved!', description: 'Your thoughts are safe.' });
         router.push(`/diary?id=${newEntryRef.id}`);
       }
@@ -160,9 +194,7 @@ export function NotebookEditor() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <div>
                     <label className="flex items-center gap-2 text-sm font-medium text-muted-foreground mb-3"><Sparkles className="w-5 h-5 text-primary"/> AI Mood Analysis</label>
-                    <div className="text-sm text-muted-foreground bg-secondary/50 rounded-md p-3">
-                        The mood for this entry will be automatically calculated when you save.
-                    </div>
+                    <MoodDisplay mood={mood} />
                 </div>
                  <div>
                     <label className="flex items-center gap-2 text-sm font-medium text-muted-foreground mb-3"><Tag className="w-5 h-5"/> Tags</label>
