@@ -26,6 +26,20 @@ interface CbtChatAreaProps {
   onNewThreadCreated: (threadId: string | null) => void;
 }
 
+const SunflowerIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 text-yellow-500">
+        <circle cx="12" cy="12" r="3" fill="currentColor" className="text-yellow-700" />
+        <path d="M12 2v2" />
+        <path d="M12 20v2" />
+        <path d="m4.93 4.93 1.41 1.41" />
+        <path d="m17.66 17.66 1.41 1.41" />
+        <path d="M2 12h2" />
+        <path d="M20 12h2" />
+        <path d="m6.34 17.66-1.41 1.41" />
+        <path d="m19.07 4.93-1.41 1.41" />
+    </svg>
+)
+
 export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) {
   const [input, setInput] = useState('');
   const [isAiResponding, setIsAiResponding] = useState(false);
@@ -72,13 +86,18 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
     if (input.trim() && user && firestore && !isAiResponding) {
       const userMessageContent = input;
       setInput('');
-
+      
       startTransition(() => {
-        const optimisticId = `optimistic-${Date.now()}`;
         setOptimisticMessages({
             role: 'user',
             content: userMessageContent,
-            id: optimisticId,
+            id: `optimistic-user-${Date.now()}`,
+            isOptimistic: true,
+        });
+        setOptimisticMessages({
+            role: 'model',
+            content: '...', // Placeholder for typing indicator
+            id: `optimistic-model-${Date.now()}`,
             isOptimistic: true,
         });
       });
@@ -156,16 +175,20 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
     );
   }
 
+  const finalMessages = optimisticMessages.filter(m => !(m.role === 'model' && m.isOptimistic));
+  const showTypingIndicator = optimisticMessages.some(m => m.role === 'model' && m.isOptimistic);
+
+
   return (
     <Card className="h-full flex flex-col max-w-full mx-auto w-full">
       <CardContent className="flex-grow overflow-hidden pt-6">
         <ScrollArea className="h-full pr-4" ref={scrollAreaRef}>
           <div className="space-y-6">
-            {optimisticMessages.map((message) => (
+            {finalMessages.map((message) => (
               <div key={message.id} className={cn('flex items-start gap-3', message.role === 'user' ? 'justify-end' : '')}>
                 {message.role === 'model' && (
                   <Avatar className="w-8 h-8 border">
-                    <AvatarFallback><Bot size={18}/></AvatarFallback>
+                    <AvatarFallback className="bg-yellow-100"><SunflowerIcon/></AvatarFallback>
                   </Avatar>
                 )}
                 <div className={cn(
@@ -184,10 +207,10 @@ export function CbtChatArea({ threadId, onNewThreadCreated }: CbtChatAreaProps) 
                 )}
               </div>
             ))}
-             {isAiResponding && (
+             {showTypingIndicator && (
                 <div className="flex items-start gap-3">
                     <Avatar className="w-8 h-8 border">
-                        <AvatarFallback><Bot size={18}/></AvatarFallback>
+                        <AvatarFallback className="bg-yellow-100"><SunflowerIcon/></AvatarFallback>
                     </Avatar>
                     <div className="rounded-lg px-4 py-3 max-w-[85%] bg-secondary flex items-center shadow-sm">
                         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground mr-2"/>
